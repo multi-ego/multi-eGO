@@ -392,8 +392,8 @@ EMAX = 0.20 * SCALE
 EMAX_SC_BKBN = 0.16 * SCALE
 EMAX_BKBN = 0.17 * SCALE
 # Threshold probability for contact matrix, they define the energy scaling and rep vs attraction atomtype itneraction
-P_TH = 0.55/2
-P_TH_SC_BKBN = 0.010
+P_TH = 0.54/2
+P_TH_SC_BKBN = 0.017
 P_TH_BKBN = 0.4/2
 # OM atomtype scaling factor. Probability is reduced by a factor to account for the protonation simmetry-breaking that can be found in protein cores 
 OM_SCALEDOWN = 1
@@ -403,7 +403,7 @@ SHOW = False
 PKL = "atdhisto.pkl"
 # PKL = "atdhisto_nosimm.pkl"
 
-# PKL_SB     = "sb_atdhisto_2res.pkl"
+#PKL_SB     = "sb_atdhisto_3res.pkl"
 PKL_SB = "atdhisto.pkl"
 # R2_CORR_SB_= "scbk_correction_3res.csv" # Correction for sc-bkbn interactions # TODO merge the r2 in pkl file or viceversa
 # PKL_SB = None#"atdhisto_sb.pkl" 
