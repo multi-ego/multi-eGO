@@ -177,24 +177,51 @@ class TestSetSigEpsilon:
     def test_reference_below_floor_uses_floor(self):
         """p_rc below p_floor is replaced by p_floor."""
         fl, e0 = 5e-4, 0.28
+        # eps_prior 0.05 < eps_min: the training cap does not bind here
         a = self._run(
-            probability=0.01, rc_probability=1e-7, md_threshold=fl, p_floor=fl, epsilon_prior=0.1, epsilon_0=e0
+            probability=0.01, rc_probability=1e-7, md_threshold=fl, p_floor=fl, epsilon_prior=0.05, epsilon_0=e0
         )
-        b = self._run(probability=0.01, rc_probability=fl, md_threshold=fl, p_floor=fl, epsilon_prior=0.1, epsilon_0=e0)
+        b = self._run(
+            probability=0.01, rc_probability=fl, md_threshold=fl, p_floor=fl, epsilon_prior=0.05, epsilon_0=e0
+        )
         assert abs(a.iloc[0]["epsilon"] - b.iloc[0]["epsilon"]) < 1e-12
-        assert abs(a.iloc[0]["epsilon"] - (0.1 + self._s(e0, fl) * np.log(0.01 / fl))) < 1e-12
+        assert abs(a.iloc[0]["epsilon"] - (0.05 + self._s(e0, fl) * np.log(0.01 / fl))) < 1e-12
 
     def test_cap_at_epsilon_0(self):
-        """A strongly enriched contact is capped at eps0; p = 1 from below the floor gains eps0 - eps_min."""
+        """A contact always formed in the training is capped at eps0; p = 1 from below the floor gains eps0 - eps_min."""
         fl, e0 = 5e-4, 0.28
         res = self._run(
-            probability=0.5, rc_probability=1e-6, md_threshold=fl, p_floor=fl, epsilon_prior=0.17, epsilon_0=e0
+            probability=1.0, rc_probability=1e-6, md_threshold=fl, p_floor=fl, epsilon_prior=0.17, epsilon_0=e0
         )
         assert abs(res.iloc[0]["epsilon"] - e0) < 1e-12
         res = self._run(
             probability=1.0, rc_probability=1e-6, md_threshold=fl, p_floor=fl, epsilon_prior=0.0, epsilon_0=e0
         )
         assert abs(res.iloc[0]["epsilon"] - (e0 - self.EPS_MIN)) < 1e-12
+
+    def test_training_cap(self):
+        """An enrichment gives at most eps_train = eps0 + s ln p, unless the prior is already above it."""
+        fl, e0 = 5e-4, 0.28
+        e_train = e0 + self._s(e0, fl) * np.log(0.01)
+        res = self._run(
+            probability=0.01, rc_probability=1e-6, md_threshold=fl, p_floor=fl, epsilon_prior=0.1, epsilon_0=e0
+        )
+        assert 0.1 < e_train < 0.1 + self._s(e0, fl) * np.log(0.01 / fl)
+        assert abs(res.iloc[0]["epsilon"] - e_train) < 1e-12
+        res = self._run(
+            probability=0.01, rc_probability=1e-6, md_threshold=fl, p_floor=fl, epsilon_prior=0.2, epsilon_0=e0
+        )
+        assert abs(res.iloc[0]["epsilon"] - 0.2) < 1e-12
+
+    def test_training_cap_leaves_depleted_contacts(self):
+        """A depleted prior-attractive contact keeps eps_p + s ln(p/P) even when that is above eps_train."""
+        fl, e0 = 5e-4, 0.28
+        res = self._run(
+            probability=0.002, rc_probability=0.004, md_threshold=fl, p_floor=fl, epsilon_prior=0.2, epsilon_0=e0
+        )
+        e_lin = 0.2 + self._s(e0, fl) * np.log(0.002 / 0.004)
+        assert e_lin > e0 + self._s(e0, fl) * np.log(0.002)
+        assert abs(res.iloc[0]["epsilon"] - e_lin) < 1e-12
 
     def test_prior_above_epsilon_0_not_lowered_by_enrichment(self):
         res = self._run(

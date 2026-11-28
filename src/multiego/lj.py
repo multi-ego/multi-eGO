@@ -70,11 +70,12 @@ def set_sig_epsilon(meGO_LJ, parameters):
         s       = (epsilon_0 - epsilon_min) / |ln p_floor|      (energy per e-fold, same for all pairs)
         P       = max(rc_probability, p_floor)                  (reference probability, floored)
         eps_lin = eps_p + s * ln(probability / P)
+        eps_train = epsilon_0 + s * ln(probability)             (training-only energy on the same scale)
 
     Only contacts with probability >= md_threshold are learned; the others keep the prior.
 
     1. Attractive, eps_lin > epsilon_min:
-           epsilon = min(eps_lin, max(epsilon_0, eps_p)),  sigma = distance / 2^(1/6)
+           epsilon = min(eps_lin, max(eps_p, eps_train)),  sigma = distance / 2^(1/6)
     2. Prior attractive (epsilon_prior > 0) depleted to eps_lin <= epsilon_min:
            bare wall, c12 = rep
     3. Prior repulsive (epsilon_prior <= 0) depleted by dE = s * ln(P / probability) > epsilon_min:
@@ -84,9 +85,14 @@ def set_sig_epsilon(meGO_LJ, parameters):
     Properties:
     - Sign: p_floor <= md_threshold <= probability, so probability > rc_probability always gives
       epsilon >= epsilon_prior (and a depletion never gives more attraction).
-    - Cap: epsilon_0 is the largest learned epsilon (a prior above epsilon_0 is never lowered by an
-      enrichment). A contact unresolved in the reference (rc_probability <= p_floor) and always
-      formed in the training (probability = 1) gains epsilon_0 - epsilon_min over its prior.
+    - Training cap: an enrichment gives at most eps_train, the energy the training probability alone
+      earns on the absolute scale (epsilon_min at p_floor, epsilon_0 at probability 1), unless the prior
+      is already above it, in which case the prior is kept. The cap binds only for prior-attractive
+      pairs with eps_p > epsilon_0 + s * ln(P), i.e. a prior stronger than its own reference
+      probability implies on the same scale (mostly nonlocal pairs unresolved in the reference).
+      Prior-repulsive pairs and depleted pairs (probability < P) are unaffected. Since
+      eps_train <= epsilon_0, epsilon_0 remains the largest learned epsilon (a prior above
+      epsilon_0 is never lowered by an enrichment).
     - Window: a prior-repulsive contact becomes attractive only for probability / P > exp(epsilon_min / s).
     - Limit: epsilon_0 -> epsilon_min gives s -> 0 and every contact returns to its prior.
 
@@ -120,11 +126,14 @@ def set_sig_epsilon(meGO_LJ, parameters):
     with np.errstate(divide="ignore", invalid="ignore"):
         log_ratio = np.log(meGO_LJ["probability"] / P)
     eps_lin = eps_p + s * log_ratio
+    # absolute (training-only) energy on the same scale: epsilon_min at p_floor, epsilon_0 at probability 1
+    with np.errstate(divide="ignore"):
+        eps_train = eps_0 + s * np.log(meGO_LJ["probability"])
     prior_att = meGO_LJ["epsilon_prior"] > 0
 
-    # 1. attractive
+    # 1. attractive: an enrichment never lowers the prior and never gives more than eps_train
     att = above_md & (eps_lin > eps_min)
-    meGO_LJ.loc[att, "epsilon"] = np.minimum(eps_lin, np.maximum(eps_0, eps_p))[att]
+    meGO_LJ.loc[att, "epsilon"] = np.minimum(eps_lin, np.maximum(eps_p, eps_train))[att]
     meGO_LJ.loc[att, "sigma"] = (meGO_LJ["distance"] / 2.0 ** (1.0 / 6.0))[att]
     meGO_LJ.loc[att, "learned"] = 1
 
