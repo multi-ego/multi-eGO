@@ -8,7 +8,8 @@ import os
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm, Normalize
 from matplotlib.cm import ScalarMappable
 
-bkbn_attypes = ["H", "O", "N", "C", "CAH"]#, "CAH2"]
+# Gly CA (CAH2) is a backbone atom type for the matrix classes (bb-bb / sc-bb / sc-sc thresholds and scales)
+bkbn_attypes = ["H", "O", "N", "C", "CAH", "CAH2"]
 H_interactions = ["O", "H", "OA", "OM", "OS"]
 HB_acceptors = ["O", "OA", "OM", "OS"]
 

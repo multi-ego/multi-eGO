@@ -398,7 +398,10 @@ EMAX_SC_BKBN = 0.16 * SCALE
 EMAX_BKBN = 0.17 * SCALE
 # Threshold probability for contact matrix, they define the energy scaling and rep vs attraction atomtype itneraction
 P_TH = 0.55/2
-P_TH_SC_BKBN = 0.010
+# P_TH_SC_BKBN 0.0125 (was 0.010) with Gly CA (CAH2) counted as backbone (interaction_matrix.bkbn_attypes):
+# fitted to the SAXS Rg of 16 IDPs + 3 A1 variants (30 Nov 2026; RMS 6.1%, mean +1.3%, no length trend);
+# AAQAA/AAXAA helicity and the coil CMAP unchanged within noise
+P_TH_SC_BKBN = 0.0125
 P_TH_BKBN = 0.4/2
 # OM atomtype scaling factor. Probability is reduced by a factor to account for the protonation simmetry-breaking that can be found in protein cores 
 OM_SCALEDOWN = 1
