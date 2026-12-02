@@ -76,3 +76,15 @@ TYR
 
 ** most left alpha after GLY (~10%)
 * these should have more left alpha than the others (~5%) all others should be 1%-3%
+
+## Side-chain rotamer dihedrals (Dec 2026)
+
+`aminoacids.rtp` uses dihedral function 9 (`[ bondedtypes ]`), so several cosine terms can sit on the same four atoms.
+Each residue's chi1-chi4 lines marked `rotamer fit` correct the chi rotamer populations of the mg prior towards the
+Dunbrack 2010 backbone-dependent rotamer library (Shapovalov & Dunbrack, Structure 19:844, 2011; ODC-BY).
+Format: phase (deg), k (kJ/mol), multiplicity. A fitted term with the same multiplicity as an existing gd_ macro on the
+same atoms is merged with it into one explicit line (the energy changes only by a constant), because parmed cannot hold
+two terms of equal multiplicity on one dihedral. The second half of the correction, rescaled side-chain/backbone
+repulsions, is applied by multi-eGO (`src/multiego/sidechain.py`, `data/sidechain_pairs.json`).
+Topologies made with an older version of this force field lack these dihedrals: regenerate them with pdb2gmx (multi-eGO
+prints a warning).

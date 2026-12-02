@@ -419,7 +419,10 @@ EMAX_HB = None
 # - CA-CA minimum 0.47 nm (crystal nonlocal CA-CA peak ~0.465; rrep 0.515 put antiparallel non-H-bonded pairs on the wall)
 # - CA-CB(Val/Ile, CH1b) attractive like CA-CB(Thr) (contact probability 0.009 fell just below P_TH_SC_BKBN)
 PAIR_RMIN = {("H", "O"): 0.20, ("C", "H"): 0.31, ("CAH", "CAH"): 0.47}
-PAIR_EPS = {("H", "O"): 1.8, ("N", "O"): 0.9, ("C", "H"): 0.9, ("CAH", "CH1b"): 0.095}
+# - 2 Dec 2026: H-bond scale x1.5 (H-O 3.0, N-O 1.5, C-H 1.5) with the low-nucleation coil CMAP (theta-0.3 J max-ent
+#   reweighting, alpha-L kept): Lifson-Roig v_A 0.111 -> 0.076 at unchanged w_A, 1J(N,Ca) MSD -0.80 -> -0.14 Hz,
+#   beta hairpins / sheets stable to higher temperature (GB1 native state to ~200 K vs ~150 K)
+PAIR_EPS = {("H", "O"): 3.0, ("N", "O"): 1.5, ("C", "H"): 1.5, ("CAH", "CH1b"): 0.095}
 
 SHOW = False
 

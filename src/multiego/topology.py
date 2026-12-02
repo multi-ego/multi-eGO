@@ -145,6 +145,24 @@ def get_dihedrals(topology):
         # Extract dihedral function type
         funct = dihedral.funct
 
+        # funct 9 with several terms on the same atoms (e.g. the side-chain chi corrections of aminoacids.rtp):
+        # parmed returns a DihedralTypeList -> one row per term
+        if dihedral.type is not None and not hasattr(dihedral.type, "phase"):
+            for t in dihedral.type:
+                dihedrals_data.append(
+                    {
+                        "ai": ai,
+                        "aj": aj,
+                        "ak": ak,
+                        "al": al,
+                        "funct": funct,
+                        "phase": t.phase,
+                        "phi_k": t.phi_k,
+                        "per": t.per,
+                    }
+                )
+            continue
+
         # Check if the dihedral type is not None
         if dihedral.type is not None:
             # If dihedral type is not None, extract parameters theteq and k
