@@ -18,6 +18,7 @@ from multiego import fileio as io
 from multiego import lj
 from multiego import mg
 from multiego import pairs
+from multiego import sidechain
 from multiego import _term
 from multiego.ensemble_data import MeGOEnsemble
 
@@ -152,6 +153,11 @@ def _main(root_dir, bt):
     _term.header("Pairs and exclusions")
     with _term.spinner("computing pairs and exclusions"):
         meGO_LJ_14 = pairs.make_pairs_exclusion_topology(meGO_ensembles, args, meGO_LJ_14=meGO_LJ_14)
+    for molecule in sidechain.molecules_without_rotamer_dihedrals(meGO_ensembles):
+        _term.warn(
+            f"  {molecule}: input topology has no side-chain chi rotamer dihedrals (made with an older "
+            "multi-ego-basic.ff?): regenerate it with pdb2gmx"
+        )
     et = time.time()
     _term.section_timing(et - st)
     st = et

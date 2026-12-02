@@ -1,6 +1,6 @@
 [ bondedtypes ]
 ; bonds  angles  dihedrals  impropers
-    1       1          1          2
+    1       1          9          2
 
 [ Ca+2 ]
   [ atoms ]
@@ -148,9 +148,17 @@
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG    CD     gd_34
-   CB    CG    CD    NE     gd_34
+    CB    CG    CD    NE      0.79   8.5114 3  ; gd_34 + chi rotamer fit (same multiplicity, merged)
    CG    CD    NE    CZ     gd_39
    CD    NE    CZ   NH1     gd_14
+     N    CA    CB    CG    -40.66   0.8520 1  ; chi1 rotamer fit
+    CA    CB    CG    CD     57.70   1.4773 1  ; chi2 rotamer fit
+    CB    CG    CD    NE     -4.15   1.8978 1  ; chi3 rotamer fit
+    CB    CG    CD    NE     -1.78   1.7338 2  ; chi3 rotamer fit
+    CG    CD    NE    CZ     -2.80   2.0298 1  ; chi4 rotamer fit
+    CG    CD    NE    CZ     -2.92   2.7685 2  ; chi4 rotamer fit
+    CG    CD    NE    CZ     -7.60   2.4758 3  ; chi4 rotamer fit
+    CG    CD    NE    CZ   -174.66   2.0511 4  ; chi4 rotamer fit
 
 [ ASN ]
  [ atoms ]
@@ -201,6 +209,9 @@
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG   ND2     gd_40
+     N    CA    CB    CG    -36.42   2.1345 1  ; chi1 rotamer fit
+    CA    CB    CG   OD1    175.02   2.1587 1  ; chi2 rotamer fit
+    CA    CB    CG   OD1    110.28   1.3160 2  ; chi2 rotamer fit
 
 [ ASP ]
  [ atoms ]
@@ -251,6 +262,8 @@
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG   OD1     gd_40
+     N    CA    CB    CG    -41.11   4.0991 1  ; chi1 rotamer fit
+    CA    CB    CG   OD1    151.55   4.5347 2  ; chi2 rotamer fit
 
 [ CYS ]
  [ atoms ]
@@ -292,6 +305,7 @@
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    SG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
+     N    CA    CB    SG   -118.91   0.8039 1  ; chi1 rotamer fit
 
 [ CYS2 ]
  [ atoms ]
@@ -387,6 +401,11 @@
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG    CD     gd_34
    CB    CG    CD   NE2     gd_40
+     N    CA    CB    CG    -48.39   0.6984 1  ; chi1 rotamer fit
+    CA    CB    CG    CD    157.38   1.3852 1  ; chi2 rotamer fit
+    CB    CG    CD   OE1    172.14   2.6571 1  ; chi3 rotamer fit
+    CB    CG    CD   OE1     79.65   0.1172 2  ; chi3 rotamer fit
+    CB    CG    CD   OE1    -15.32   0.4419 3  ; chi3 rotamer fit
 
 [ GLU ]
  [ atoms ]
@@ -441,6 +460,10 @@
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG    CD     gd_34
    CB    CG    CD   OE2     gd_40
+     N    CA    CB    CG    -23.97   0.8609 1  ; chi1 rotamer fit
+    CA    CB    CG    CD    125.13   0.4401 1  ; chi2 rotamer fit
+    CB    CG    CD   OE1    168.13   1.7914 2  ; chi3 rotamer fit
+    CB    CG    CD   OE1   -168.36   0.2513 4  ; chi3 rotamer fit
 
 [ GLY ]
  [ atoms ]
@@ -537,6 +560,9 @@
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG   ND1     gd_40
+     N    CA    CB    CG    -60.45   1.8796 1  ; chi1 rotamer fit
+    CA    CB    CG   ND1    159.39   1.9747 1  ; chi2 rotamer fit
+    CA    CB    CG   ND1      7.90   2.7900 2  ; chi2 rotamer fit
 
 [ ILE ]
  [ atoms ]
@@ -587,6 +613,8 @@
     N    CA    CB   CG1     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB   CG1    CD     gd_34
+     N    CA    CB   CG1     90.41   2.8240 1  ; chi1 rotamer fit
+    CA    CB   CG1    CD     10.08   1.7251 1  ; chi2 rotamer fit
 
 [ LEU ]
  [ atoms ]
@@ -637,6 +665,8 @@
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG   CD1     gd_34
+     N    CA    CB    CG    -78.70   2.6641 1  ; chi1 rotamer fit
+    CA    CB    CG   CD1     35.06   0.6043 1  ; chi2 rotamer fit
 
 [ LYS ]
  [ atoms ]
@@ -688,8 +718,14 @@
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG    CD     gd_34
-   CB    CG    CD    CE     gd_34
-   CG    CD    CE    NZ     gd_34
+    CB    CG    CD    CE      0.78   6.9498 3  ; gd_34 + chi rotamer fit (same multiplicity, merged)
+    CG    CD    CE    NZ      0.33   6.3191 3  ; gd_34 + chi rotamer fit (same multiplicity, merged)
+     N    CA    CB    CG     -0.09   0.9225 1  ; chi1 rotamer fit
+    CA    CB    CG    CD     72.61   0.9313 1  ; chi2 rotamer fit
+    CB    CG    CD    CE      1.50   3.9142 1  ; chi3 rotamer fit
+    CB    CG    CD    CE     -4.52   1.4786 2  ; chi3 rotamer fit
+    CG    CD    CE    NZ      0.10   2.5058 1  ; chi4 rotamer fit
+    CG    CD    CE    NZ     -2.06   0.3563 2  ; chi4 rotamer fit
 
 [ MET ]
  [ atoms ]
@@ -738,7 +774,11 @@
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG    SD     gd_34
-   CB    CG    SD    CE     gd_26
+    CB    CG    SD    CE      0.14   5.8458 3  ; gd_26 + chi rotamer fit (same multiplicity, merged)
+     N    CA    CB    CG    -81.36   0.6949 1  ; chi1 rotamer fit
+    CA    CB    CG    SD    113.18   1.3115 1  ; chi2 rotamer fit
+    CB    CG    SD    CE     -6.47   2.4278 1  ; chi3 rotamer fit
+    CB    CG    SD    CE      4.53   4.2485 2  ; chi3 rotamer fit
 
 [ PHE ]
  [ atoms ]
@@ -807,6 +847,8 @@
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG   CD1     gd_40
+     N    CA    CB    CG    -92.51   1.5301 1  ; chi1 rotamer fit
+    CA    CB    CG   CD1      7.38   3.6629 2  ; chi2 rotamer fit
 
 [ PRO ]
  [ atoms ]
@@ -896,6 +938,7 @@
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    OG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
+     N    CA    CB    OG   -133.38   1.6874 1  ; chi1 rotamer fit
 
 [ THR ]
  [ atoms ]
@@ -942,6 +985,7 @@
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB   OG1     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
+     N    CA    CB   OG1    119.56   2.8561 1  ; chi1 rotamer fit
 
 [ TRP ]
  [ atoms ]
@@ -1031,6 +1075,9 @@
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG   CD2     gd_40
+     N    CA    CB    CG    -90.97   2.0141 1  ; chi1 rotamer fit
+    CA    CB    CG   CD1    -19.83   2.1712 1  ; chi2 rotamer fit
+    CA    CB    CG   CD1      6.48   1.1399 2  ; chi2 rotamer fit
 
 [ TYR ]
  [ atoms ]
@@ -1104,6 +1151,8 @@
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
    CA    CB    CG   CD1     gd_40
+     N    CA    CB    CG    -73.21   1.4511 1  ; chi1 rotamer fit
+    CA    CB    CG   CD1      5.82   3.8403 2  ; chi2 rotamer fit
 
 [ VAL ]
  [ atoms ]
@@ -1150,3 +1199,4 @@
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB   CG1     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
+     N    CA    CB   CG1    -38.36   0.5074 1  ; chi1 rotamer fit
