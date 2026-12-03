@@ -9,7 +9,7 @@ from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm, Normalize
 from matplotlib.cm import ScalarMappable
 
 bkbn_attypes = ["H", "O", "N", "C", "CAH"]#, "CAH2"]
-H_interactions = ["O", "H", "OA", "OM", "OS"]
+H_interactions = ["O", "H", "OA", "OM", "OS", "OAr"]
 
 noplot = ["C0", "CH3p", "CR1", "OE", "P"]
 
@@ -74,7 +74,7 @@ class InteractionMatrix:
         # TODO read them by gromos to avoid hardcoding them here
         bkbnd_atoms = ["C", "O", "N", "CAH", "CAH2", "H"]
         attype_ordering_charged = [ "OM",  "NL", "NZ"]
-        attype_ordering_polar = [ "NE", "NR", "NT", "OA","OS", "CZ", "CS", "CH1t", "CH2r", "CH2t", "CH3t", "S", "SM", "SH"]
+        attype_ordering_polar = [ "NE", "NR", "NRd", "NT", "OA", "OAr", "OS", "CZ", "CS", "CH1t", "CH2r", "CH2t", "CH3t", "S", "SM", "SH"]
         attype_ordering_apolar = ["CH1", "CR", "CH",  "CH2", "CH3", "CH3b", "CH2b", "CH1b"]
 
 
