@@ -10,8 +10,8 @@ from matplotlib.cm import ScalarMappable
 
 # Gly CA (CAH2) is a backbone atom type for the matrix classes (bb-bb / sc-bb / sc-sc thresholds and scales)
 bkbn_attypes = ["H", "O", "N", "C", "CAH", "CAH2"]
-H_interactions = ["O", "H", "OA", "OM", "OS"]
-HB_acceptors = ["O", "OA", "OM", "OS"]
+H_interactions = ["O", "H", "OA", "OM", "OS", "OAr"]
+HB_acceptors = ["O", "OA", "OM", "OS", "OAr"]
 
 noplot = ["C0", "CH3p", "CR1", "OE", "P"]
 
@@ -93,7 +93,7 @@ class InteractionMatrix:
         # TODO read them by gromos to avoid hardcoding them here
         bkbnd_atoms = ["C", "O", "N", "CAH", "CAH2", "H"]
         attype_ordering_charged = [ "OM",  "NL", "NZ"]
-        attype_ordering_polar = [ "NE", "NR", "NT", "OA","OS", "CZ", "CS", "CH1t", "CH2r", "CH2t", "CH3t", "S", "SM", "SH"]
+        attype_ordering_polar = [ "NE", "NR", "NRd", "NT", "OA", "OAr", "OS", "CZ", "CS", "CH1t", "CH2r", "CH2t", "CH3t", "S", "SM", "SH"]
         attype_ordering_apolar = ["CH1", "CR", "CH",  "CH2", "CH3", "CH3b", "CH2b", "CH1b"]
 
 
@@ -173,6 +173,7 @@ class InteractionMatrix:
         atmat = pd.DataFrame()
         atmat["atom_pair"] = data.keys()
         probs = []
+        probs_perpdb = []
         dists = []
         cutoffs = []
         bins = []
@@ -182,7 +183,7 @@ class InteractionMatrix:
         r2 = []
         for key in data.keys():
             # probs.append(data[key].p_repeats_n2)
-            # probs.append(data[key].p_density)
+            probs_perpdb.append(data[key].p_density)
             probs.append(data[key].p_density_allpdbs)
             dists.append(data[key].exp_aver)
             cutoffs.append(data[key].cutoff)
@@ -195,6 +196,7 @@ class InteractionMatrix:
             else:
                 r2.append(None)
         atmat["probability"] = np.array(probs)
+        atmat["probability_perpdb"] = np.array(probs_perpdb)
         atmat["exp_aver"] = np.array(dists)
         atmat["attype1"] = atmat["atom_pair"].str.split("_").str[0]
         atmat["attype2"] = atmat["atom_pair"].str.split("_").str[1]
@@ -206,6 +208,7 @@ class InteractionMatrix:
         atmat["r2"] = r2
         # fill nan values in probability with 0
         atmat["probability"] = atmat["probability"].fillna(0)
+        atmat["probability_perpdb"] = atmat["probability_perpdb"].fillna(0)
         return atmat
 
     def build_matrix_dataframe(self, filename, filename2=None, r2_corr_sb=None):
@@ -237,7 +240,7 @@ class InteractionMatrix:
                         sb_row = atmat_sb.loc[(atmat_sb["attype1"]==at2) & (atmat_sb["attype2"]==at1)]
                     if len(sb_row) > 0:
                         atmat.at[index, "exp_aver"] = sb_row["exp_aver"].values[0]
-                        atmat.at[index, "probability"] = sb_row["probability"].values[0]
+                        atmat.at[index, "probability"] = sb_row["probability_perpdb"].values[0]
                         atmat.at[index, "r2"] = sb_row["r2"].values[0]
         # read sc-bkbn correction:
         if filename2 != None:

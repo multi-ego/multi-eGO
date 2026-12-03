@@ -48,10 +48,12 @@ gromos_atp = pd.DataFrame(
             "OS",
             "OM",
             "OA",
+            "OAr",
             "N",
             "NT",
             "NL",
             "NR",
+            "NRd",
             "NZ",
             "NE",
             "C",
@@ -81,16 +83,18 @@ gromos_atp = pd.DataFrame(
             "H",
             "C0",
         ],
-        "at.num": [8, 8, 8, 8, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,  6, 6, 6, 6, 6, 6, 16, 16, 16, 6, 15, 8, 6, 1, 20],
+        "at.num": [8, 8, 8, 8, 8, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,  6, 6, 6, 6, 6, 6, 16, 16, 16, 6, 15, 8, 6, 1, 20],
         "rc_c12": [
             2.5 * 0.262134**12,  # "O",   2.631580e-07
             2.5 * 0.262134**12,  # "OS",   2.631580e-07
             2.5 * 0.253061**12,  # "OM",  1.724403e-07
             2.5 * 0.276621**12,  # "OA",  5.018430e-07
+            2.5 * 0.276621**12,  # "OAr",  5.018430e-07
             2.5 * 0.289746**12,  # "N",   8.752940e-07
             2.5 * 0.317224**12,  # "NT",  2.596154e-06
             2.5 * 0.289746**12,  # "NL",  8.752940e-07
             2.5 * 0.303155**12,  # "NR",  1.506347e-06
+            2.5 * 0.303155**12,  # "NRd",  1.506347e-06
             2.5 * 0.289746**12,  # "NZ",  8.752940e-07
             2.5 * 0.289746**12,  # "NE",  8.752940e-07
             2.5 * 0.317248**12,  # "C",   2.598570e-06
@@ -126,9 +130,11 @@ gromos_atp = pd.DataFrame(
             4.0 * 0.27601**12 * eps_O,  # "OS",  sig=0.27601
             4.0 * 0.26259**12 * eps_OM,  # "OM", sig=0.26259
             4.0 * 0.29548**12 * eps_OA,  # "OA", sig=0.29548
+            4.0 * 0.29548**12 * eps_OA,  # "OA", sig=0.29548
             4.0 * 0.31365**12 * eps_N,  # "N",  sig=0.31365
             4.0 * 0.35722**12 * eps_NT,  # "NT", sig=0.35722
             4.0 * 0.31365**12 * eps_NL,  # "NL", sig=0.31365
+            4.0 * 0.33411**12 * eps_NR,  # "NR", sig=0.33411
             4.0 * 0.33411**12 * eps_NR,  # "NR", sig=0.33411
             4.0 * 0.31365**12 * eps_NZ,  # "NZ", sig=0.31365
             4.0 * 0.31365**12 * eps_NE,  # "NE", sig=0.31365
@@ -164,9 +170,11 @@ gromos_atp = pd.DataFrame(
             4.0 * 0.27601**6 * eps_O,  # "OS",
             4.0 * 0.26259**6 * eps_OM,  # "OM",
             4.0 * 0.29548**6 * eps_OA,  # "OA",
+            4.0 * 0.29548**6 * eps_OA,  # "OA",
             4.0 * 0.31365**6 * eps_N,  # "N",
             4.0 * 0.35722**6 * eps_NT,  # "NT",
             4.0 * 0.31365**6 * eps_NL,  # "NL",
+            4.0 * 0.33411**6 * eps_NR,  # "NR",
             4.0 * 0.33411**6 * eps_NR,  # "NR",
             4.0 * 0.31365**6 * eps_NZ,  # "NZ",
             4.0 * 0.31365**6 * eps_NE,  # "NE",
@@ -397,11 +405,14 @@ EMAX = 0.20 * SCALE
 EMAX_SC_BKBN = 0.16 * SCALE
 EMAX_BKBN = 0.17 * SCALE
 # Threshold probability for contact matrix, they define the energy scaling and rep vs attraction atomtype itneraction
-P_TH = 0.55/2
-# P_TH_SC_BKBN 0.0125 (was 0.010) with Gly CA (CAH2) counted as backbone (interaction_matrix.bkbn_attypes):
-# fitted to the SAXS Rg of 16 IDPs + 3 A1 variants (30 Nov 2026; RMS 6.1%, mean +1.3%, no length trend);
-# AAQAA/AAXAA helicity and the coil CMAP unchanged within noise
-P_TH_SC_BKBN = 0.0125
+# P_TH 0.54/2 (was 0.55/2): retuned upstream (ATDhisto cb3a5f5c/da09043e) with the OAr/NRd/CH2t/CR matrix update
+P_TH = 0.54/2
+# P_TH_SC_BKBN: the 0.0125 IDP-Rg fit (30 Nov 2026; SAXS Rg of 16 IDPs + 3 A1 variants, RMS 6.1%, Gly CA (CAH2)
+# counted as backbone) was made with sc-bkbn probabilities = p_density_allpdbs. The ATDhisto matrix update (Dec 2026)
+# takes them from the per-PDB density instead (~1.46x higher, geo-mean): 0.018 keeps the total attractive sc-bkbn
+# energy of the 0.0125 fit (12.36 vs 12.38) -- iso-energy rescale, Rg not yet re-checked. Upstream ATDhisto uses 0.017
+# (CAH2 not backbone).
+P_TH_SC_BKBN = 0.018
 P_TH_BKBN = 0.4/2
 # OM atomtype scaling factor. Probability is reduced by a factor to account for the protonation simmetry-breaking that can be found in protein cores 
 OM_SCALEDOWN = 1
@@ -429,7 +440,7 @@ SHOW = False
 PKL = "atdhisto.pkl"
 # PKL = "atdhisto_nosimm.pkl"
 
-# PKL_SB     = "sb_atdhisto_2res.pkl"
+#PKL_SB     = "sb_atdhisto_3res.pkl"
 PKL_SB = "atdhisto.pkl"
 # R2_CORR_SB_= "scbk_correction_3res.csv" # Correction for sc-bkbn interactions # TODO merge the r2 in pkl file or viceversa
 # PKL_SB = None#"atdhisto_sb.pkl" 
