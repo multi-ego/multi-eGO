@@ -196,7 +196,27 @@ def test_psichi_cmap_for_residues_with_chi1():
                 }
             )
     ens.topology_dataframe = pd.concat([topo, pd.DataFrame(extra)], ignore_index=True)
+    chi1 = [
+        {
+            "ai": atom[(r, "N")],
+            "aj": atom[(r, "CA")],
+            "ak": atom[(r, "CB")],
+            "al": atom[(r, "CG")],
+            "funct": 9,
+            "phase": ph,
+            "phi_k": k,
+            "per": n,
+        }
+        for r in (2, 3)
+        for ph, k, n in ((-78.7, 2.6641, 1), (0.0, 5.92, 3))
+    ]
+    dih = ens.meGO_bonded_interactions["P"]["dihedrals"]
+    ens.meGO_bonded_interactions["P"]["dihedrals"] = pd.concat([dih, pd.DataFrame(chi1)], ignore_index=True)
     out = cmap.build_backbone_terms(ens)["molecules"]["P"]
+    left = ens.meGO_bonded_interactions["P"]["dihedrals"]
+    on_chi1 = lambda r: left[(left["ai"] == atom[(r, "N")]) & (left["al"] == atom[(r, "CG")])]["per"].tolist()
+    assert on_chi1(2) == [3]  # n=1 chi1 term absorbed in the psi-chi1 grid of residue 2
+    assert sorted(on_chi1(3)) == [1, 3]  # no psi-chi1 CMAP on the last residue: both kept
     labels = [t[2] for t in out["types"]]
     assert labels == ["LEU2 psi-chi1", "LEU2 ALA|LEU|LEU"]  # last residue: no right neighbour, no psi-chi1
     np.testing.assert_allclose(out["types"][0][1], psichi["LEU"])

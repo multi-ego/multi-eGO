@@ -21,7 +21,9 @@ over the five atoms G-CB-CA-C-N(i+1), i.e. (G-CB-CA-C, CB-CA-C-N(i+1)) = (chi1 -
 ``data/psichi_cmap_300K.npz`` (one 24x24 grid per residue type). It couples the chi1 rotamer to psi: fitted by exact
 reweighting of ACE-X-NME so that the chi1 rotamer populations at each psi follow the Dunbrack 2010
 backbone-dependent library (averaged over the model's phi at that psi) while the psi distribution is kept
-(AAQAA/exp_benchmarks/local_fix/psichi_rw.py). Set MEGO_NO_PSICHI=1 to leave it out.
+(AAQAA/exp_benchmarks/local_fix/psichi_rw.py, psichi_refit.py). The grid absorbs the n=1 chi1 term of
+aminoacids.rtp ("chi1 rotamer fit", funct 9), which is removed from the residues that get the CMAP; the n=3 term stays.
+Set MEGO_NO_PSICHI=1 to leave the CMAP out (and keep the n=1 term).
 """
 
 import json
@@ -138,6 +140,9 @@ def build_backbone_terms(meGO_ensemble, library_path=LIBRARY):
                 five = [atom[(r, g)], atom[(r, "CB")], atom[(r, "CA")], atom[(r, "C")], atom[(r + 1, "N")]]
                 cmap_rows.append([a[0] for a in five] + [1])
                 types.append(([a[1] for a in five], psichi[x], f"{resname[r]}{r} psi-chi1"))
+                # the grid includes the n=1 chi1 term of aminoacids.rtp ("chi1 rotamer fit"): drop it, keep n=3
+                chi1 = _torsion_mask(dihedrals, [atom[(r, n)][0] for n in ("N", "CA", "CB", g)])
+                drop |= chi1 & (pd.to_numeric(dihedrals.get("per"), errors="coerce") == 1)
             label = None
             if has_left and has_right:
                 lkey = left if f"{left}|{x}|{CAP}" in grids else CAP
