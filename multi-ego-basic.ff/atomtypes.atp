@@ -2,11 +2,13 @@
    OS  15.99940 ;     carbonyl oxygen (C=O)
    OM  15.99940 ;     carboxyl oxygen (CO-)
    OA  16.99940 ;     hydroxyl, sugar or ester oxygen
+   OAr 16.99940 ;     hydroxyl, sugar or ester oxygen
 ;    N  15.00670 ;     peptide nitrogen (N or NH)
     N  13.00670 ;     peptide nitrogen (N or NH)
    NT  16.00670 ;     terminal nitrogen (NH2)
    NL  17.00670 ;     terminal nitrogen (NH3)
    NR  15.00670 ;     aromatic nitrogen
+   NRd 15.00670 ;     aromatic nitrogen
    NZ  16.00670 ;     Arg NH (NH2)
    NE  15.00670 ;     Arg NE (NH)
 ;    C  12.01100 ;     bare carbon
