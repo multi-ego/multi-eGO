@@ -173,3 +173,37 @@ def test_terminal_cosines_table_matches_ffbonded(cosines):
         for kind in ("phi", "psi"):
             for term in d[kind]:
                 assert defs[term["define"]] == (term["phase"], term["k"], term["mult"])
+
+
+def test_psichi_cmap_for_residues_with_chi1():
+    psichi = cmap.load_library(cmap.PSICHI)[0]
+    assert set(psichi) == set("ARG ASN ASP CYS GLN GLU HIS ILE LEU LYS MET PHE SER THR TRP TYR VAL".split())
+    ens, atom = _ensemble(["ALA", "LEU", "LEU"])
+    topo = ens.topology_dataframe
+    extra = []
+    for r in (2, 3):
+        for name in ("CB", "CG"):
+            n = len(topo) + len(extra) + 1
+            atom[(r, name)] = n
+            extra.append(
+                {
+                    "number": str(n),
+                    "resnum": str(r),
+                    "resname": "LEU",
+                    "name": name,
+                    "sb_type": f"{name}_P_{r}",
+                    "molecule_name": "P",
+                }
+            )
+    ens.topology_dataframe = pd.concat([topo, pd.DataFrame(extra)], ignore_index=True)
+    out = cmap.build_backbone_terms(ens)["molecules"]["P"]
+    labels = [t[2] for t in out["types"]]
+    assert labels == ["LEU2 psi-chi1", "LEU2 ALA|LEU|LEU"]  # last residue: no right neighbour, no psi-chi1
+    np.testing.assert_allclose(out["types"][0][1], psichi["LEU"])
+    assert list(out["cmap"].iloc[0][["ai", "aj", "ak", "al", "am"]]) == [
+        atom[(2, "CG")],
+        atom[(2, "CB")],
+        atom[(2, "CA")],
+        atom[(2, "C")],
+        atom[(3, "N")],
+    ]

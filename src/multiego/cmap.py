@@ -15,6 +15,13 @@ proper dihedrals of the input topology (placeholders, or real cosines from a top
 field) are removed. Torsions that a CMAP cannot cover (psi of a chain's first residue, phi of its last one, and
 residues without a library grid) get the original per-residue rtp cosines from
 ``data/backbone_terminal_cosines.json``, unless the input topology already gives them a non-zero term.
+
+(psi, chi1) CMAP: every residue with a chi1 (not Gly, Ala, Pro) and a bonded right neighbour also gets a second CMAP
+over the five atoms G-CB-CA-C-N(i+1), i.e. (G-CB-CA-C, CB-CA-C-N(i+1)) = (chi1 - 125, psi + 125) deg, from
+``data/psichi_cmap_300K.npz`` (one 24x24 grid per residue type). It couples the chi1 rotamer to psi: fitted by exact
+reweighting of ACE-X-NME so that the chi1 rotamer populations at each psi follow the Dunbrack 2010
+backbone-dependent library (averaged over the model's phi at that psi) while the psi distribution is kept
+(AAQAA/exp_benchmarks/local_fix/psichi_rw.py). Set MEGO_NO_PSICHI=1 to leave it out.
 """
 
 import json
@@ -27,6 +34,9 @@ import pandas as pd
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 LIBRARY = os.path.join(DATA_DIR, "coil_cmap_300K.npz")
 TERMINAL_COSINES = os.path.join(DATA_DIR, "backbone_terminal_cosines.json")
+PSICHI = os.path.join(DATA_DIR, "psichi_cmap_300K.npz")
+# chi1 gamma atom: CMAP over (G-CB-CA-C, CB-CA-C-N(i+1)) = (chi1 - 125, psi + 125) deg
+GAMMA1 = {"SER": "OG", "CYS": "SG", "THR": "OG1", "VAL": "CG1", "ILE": "CG1"}
 CAP = "CAP"
 CAP_RESIDUES = {"ACE", "NME", "NH2", "NAC", "CT3"}
 ALIAS = {
@@ -88,6 +98,7 @@ def build_backbone_terms(meGO_ensemble, library_path=LIBRARY):
         "types": [(5 sb_types, 24x24 grid, label)], "removed": int, "added": int, "missing": [str]}}}``
     """
     grids, meta = load_library(library_path)
+    psichi = load_library(PSICHI)[0] if os.path.exists(PSICHI) and not os.environ.get("MEGO_NO_PSICHI") else {}
     cosines = load_terminal_cosines()
     topo = meGO_ensemble.topology_dataframe
     out = {"meta": meta, "molecules": {}}
@@ -122,6 +133,11 @@ def build_backbone_terms(meGO_ensemble, library_path=LIBRARY):
             right = _canonical(resname[r + 1]) if has_right else None
             phi = [atom[(r - 1, "C")], atom[(r, "N")], atom[(r, "CA")], atom[(r, "C")]] if has_left else None
             psi = [atom[(r, "N")], atom[(r, "CA")], atom[(r, "C")], atom[(r + 1, "N")]] if has_right else None
+            g = GAMMA1.get(x, "CG")
+            if has_right and x in psichi and (r, g) in atom and (r, "CB") in atom:
+                five = [atom[(r, g)], atom[(r, "CB")], atom[(r, "CA")], atom[(r, "C")], atom[(r + 1, "N")]]
+                cmap_rows.append([a[0] for a in five] + [1])
+                types.append(([a[1] for a in five], psichi[x], f"{resname[r]}{r} psi-chi1"))
             label = None
             if has_left and has_right:
                 lkey = left if f"{left}|{x}|{CAP}" in grids else CAP
