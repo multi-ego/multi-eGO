@@ -402,7 +402,9 @@ except Exception:
 # Energies of atomtype interaction matrix
 SCALE = 1
 EMAX = 0.20 * SCALE
-EMAX_SC_BKBN = 0.16 * SCALE
+# EMAX_SC_BKBN x0.6 (0.16 -> 0.096) with the Gly CA rule below ("gg06", 4 Dec 2026): IDP Rg of CTD2, SH4UD, hNL3cyt,
+# A1, M10R within 10 % of SAXS (RMS 6.7 %; defaults without it: LR estimate RMS 14 %, A1 family -13 to -27 %)
+EMAX_SC_BKBN = 0.096 * SCALE
 EMAX_BKBN = 0.17 * SCALE
 # Threshold probability for contact matrix, they define the energy scaling and rep vs attraction atomtype itneraction
 # P_TH 0.54/2 (was 0.55/2): retuned upstream (ATDhisto cb3a5f5c/da09043e) with the OAr/NRd/CH2t/CR matrix update
@@ -434,6 +436,10 @@ PAIR_RMIN = {("H", "O"): 0.20, ("C", "H"): 0.31, ("CAH", "CAH"): 0.47}
 #   reweighting, alpha-L kept): Lifson-Roig v_A 0.111 -> 0.076 at unchanged w_A, 1J(N,Ca) MSD -0.80 -> -0.14 Hz,
 #   beta hairpins / sheets stable to higher temperature (GB1 native state to ~200 K vs ~150 K)
 PAIR_EPS = {("H", "O"): 3.0, ("N", "O"): 1.5, ("C", "H"): 1.5, ("CAH", "CH1b"): 0.095}
+# - 4 Dec 2026 ("gg06"): Gly CA (CAH2) repulsive to every side-chain type and to itself (Gly-rich IDPs over-collapsed)
+GLY_CA_REPULSIVE = ("CH", "CH1", "CH1b", "CH1t", "CH2", "CH2b", "CH2r", "CH2t", "CH3", "CH3b", "CH3t", "CR", "CS", "CZ",
+                    "NE", "NL", "NR", "NRd", "NT", "NZ", "OA", "OAr", "OM", "OS", "SH", "SM", "CAH2")
+PAIR_EPS.update({("CAH2", t): -1.0 for t in GLY_CA_REPULSIVE})
 
 SHOW = False
 
