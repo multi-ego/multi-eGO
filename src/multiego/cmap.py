@@ -24,6 +24,16 @@ backbone-dependent library (averaged over the model's phi at that psi) while the
 (AAQAA/exp_benchmarks/local_fix/psichi_rw.py, psichi_refit.py). The grid absorbs the n=1 chi1 term of
 aminoacids.rtp ("chi1 rotamer fit", funct 9), which is removed from the residues that get the CMAP; the n=3 term stays.
 Set MEGO_NO_PSICHI=1 to leave the CMAP out (and keep the n=1 term).
+
+Uncapped chain termini (``data/terminal_300K.npz``, since 5 Dec 2026): the first residue of a chain without a left
+neighbour gets a Fourier series (type 9, n = 1..6) on psi = N-CA-C-N(+1) instead of the old rtp psi cosines, and a last
+residue with a carboxylate (atoms O1/O2, aminoacids.c.tdb [COO-]) gets a CMAP over C(-1)-N-CA-C-O2, i.e. (phi, psiT),
+instead of the old rtp phi cosines and the c.tdb N-CA-C-O1/O2 cosines. Both were fitted at 300 K by exact reweighting of
+bare mg runs to Amber ff19SB/OPC zwitterionic peptides H3N+-X-AA-NHMe and Ac-AA-X-COO- (200 ns each; tools/terminal).
+Amber, not CHARMM36m, because c36m makes the C-terminal residue too beta (Ala 3J(HN,Ha) 8.1 Hz vs exp 6.5) and has
+frozen/floppy terminal chi1 (missing CT1-CT2 torsions next to CC/NH3). The grid is 180-deg periodic in psiT, so putting
+it on O2 alone treats both oxygens alike.
+Set MEGO_NO_TERMINAL=1 to keep the old terminal cosines.
 """
 
 import json
@@ -37,6 +47,7 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 LIBRARY = os.path.join(DATA_DIR, "coil_cmap_300K.npz")
 TERMINAL_COSINES = os.path.join(DATA_DIR, "backbone_terminal_cosines.json")
 PSICHI = os.path.join(DATA_DIR, "psichi_cmap_300K.npz")
+TERMINAL = os.path.join(DATA_DIR, "terminal_300K.npz")
 # chi1 gamma atom: CMAP over (G-CB-CA-C, CB-CA-C-N(i+1)) = (chi1 - 125, psi + 125) deg
 GAMMA1 = {"SER": "OG", "CYS": "SG", "THR": "OG1", "VAL": "CG1", "ILE": "CG1"}
 CAP = "CAP"
@@ -102,6 +113,7 @@ def build_backbone_terms(meGO_ensemble, library_path=LIBRARY):
     grids, meta = load_library(library_path)
     psichi = load_library(PSICHI)[0] if os.path.exists(PSICHI) and not os.environ.get("MEGO_NO_PSICHI") else {}
     cosines = load_terminal_cosines()
+    terminal = load_library(TERMINAL)[0] if os.path.exists(TERMINAL) and not os.environ.get("MEGO_NO_TERMINAL") else {}
     topo = meGO_ensemble.topology_dataframe
     out = {"meta": meta, "molecules": {}}
     for molecule, moltype in meGO_ensemble.molecule_type_dict.items():
@@ -143,6 +155,37 @@ def build_backbone_terms(meGO_ensemble, library_path=LIBRARY):
                 # the grid includes the n=1 chi1 term of aminoacids.rtp ("chi1 rotamer fit"): drop it, keep n=3
                 chi1 = _torsion_mask(dihedrals, [atom[(r, n)][0] for n in ("N", "CA", "CB", g)])
                 drop |= chi1 & (pd.to_numeric(dihedrals.get("per"), errors="coerce") == 1)
+            # uncapped C-terminal carboxylate: (phi, psiT) CMAP over C(-1)-N-CA-C-O2
+            ct_key = f"CT|{x}"
+            if has_left and not has_right and ct_key in terminal and (r, "O2") in atom:
+                five = phi + [atom[(r, "O2")]]
+                cmap_rows.append([a[0] for a in five] + [1])
+                types.append(([a[1] for a in five], terminal[ct_key], f"{resname[r]}{r} C-term"))
+                drop |= _torsion_mask(dihedrals, [a[0] for a in phi])
+                for o in ("O1", "O2"):
+                    if (r, o) in atom:
+                        drop |= _torsion_mask(
+                            dihedrals, [atom[(r, n)][0] for n in ("N", "CA", "C")] + [atom[(r, o)][0]]
+                        )
+                continue
+            # uncapped N-terminus: Fourier series on psi of the first residue
+            nt_key = f"NT|{x}"
+            if not has_left and has_right and nt_key in terminal:
+                drop |= _torsion_mask(dihedrals, [a[0] for a in psi])
+                for k, phase, mult in terminal[nt_key]:
+                    added.append(
+                        {
+                            "ai": psi[0][0],
+                            "aj": psi[1][0],
+                            "ak": psi[2][0],
+                            "al": psi[3][0],
+                            "funct": 9,
+                            "phase": round(float(phase), 3),
+                            "phi_k": round(float(k), 5),
+                            "per": int(mult),
+                        }
+                    )
+                continue
             label = None
             if has_left and has_right:
                 lkey = left if f"{left}|{x}|{CAP}" in grids else CAP

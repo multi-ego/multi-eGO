@@ -85,7 +85,8 @@ def test_library_complete(library):
     assert all(g.shape == (24, 24) and np.isfinite(g).all() for g in library.values())
 
 
-def test_middle_residue_gets_cmap_and_placeholders_go(library, cosines):
+def test_middle_residue_gets_cmap_and_placeholders_go(library, cosines, monkeypatch):
+    monkeypatch.setenv("MEGO_NO_TERMINAL", "1")  # old terminal cosines (the terminal terms are tested below)
     ens, atom = _ensemble(["ALA", "GLY", "SER"])
     out = cmap.build_backbone_terms(ens)["molecules"]["P"]
     assert len(out["types"]) == 1
@@ -113,7 +114,8 @@ def test_middle_residue_gets_cmap_and_placeholders_go(library, cosines):
     assert out["missing"] == []
 
 
-def test_real_input_cosines_replaced_for_cmap_and_kept_at_termini():
+def test_real_input_cosines_replaced_for_cmap_and_kept_at_termini(monkeypatch):
+    monkeypatch.setenv("MEGO_NO_TERMINAL", "1")
     ens, atom = _ensemble(["ALA", "GLY", "SER"], phi_psi_k=2.0)
     out = cmap.build_backbone_terms(ens)["molecules"]["P"]
     dih = ens.meGO_bonded_interactions["P"]["dihedrals"]
@@ -227,3 +229,69 @@ def test_psichi_cmap_for_residues_with_chi1():
         atom[(2, "C")],
         atom[(3, "N")],
     ]
+
+
+def _carboxylate(ens, atom, r):
+    """turn O of residue r into O1, add O2 and the N-CA-C-O1/O2 cosines of aminoacids.c.tdb"""
+    topo = ens.topology_dataframe
+    i = topo.index[(topo["resnum"] == str(r)) & (topo["name"] == "O")][0]
+    topo.loc[i, ["name", "sb_type"]] = ["O1", f"O1_P_{r}"]
+    atom[(r, "O1")] = atom.pop((r, "O"))
+    n = len(topo) + 1
+    atom[(r, "O2")] = n
+    row = {
+        "number": str(n),
+        "resnum": str(r),
+        "resname": topo.loc[i, "resname"],
+        "name": "O2",
+        "sb_type": f"O2_P_{r}",
+        "molecule_name": "P",
+    }
+    ens.topology_dataframe = pd.concat([topo, pd.DataFrame([row])], ignore_index=True)
+    dih = ens.meGO_bonded_interactions["P"]["dihedrals"]
+    extra = [
+        {
+            "ai": atom[(r, "N")],
+            "aj": atom[(r, "CA")],
+            "ak": atom[(r, "C")],
+            "al": atom[(r, o)],
+            "funct": 9,
+            "phase": 130.0,
+            "phi_k": 1.0,
+            "per": 2,
+        }
+        for o in ("O1", "O2")
+    ]
+    ens.meGO_bonded_interactions["P"]["dihedrals"] = pd.concat([dih, pd.DataFrame(extra)], ignore_index=True)
+
+
+def test_terminal_library_complete():
+    term = cmap.load_library(cmap.TERMINAL)[0]
+    aa = "ALA ARG ASN ASP CYS GLN GLU GLY HIS ILE LEU LYS MET PHE PRO SER THR TRP TYR VAL".split()
+    assert set(term) == {f"{k}|{x}" for k in ("NT", "CT") for x in aa}
+    for x in aa:
+        nt, ct = term[f"NT|{x}"], term[f"CT|{x}"]
+        assert nt.shape == (6, 3) and list(nt[:, 2]) == [1, 2, 3, 4, 5, 6] and np.isfinite(nt).all()
+        assert ct.shape == (24, 24) and np.isfinite(ct).all()
+        np.testing.assert_allclose(ct, np.roll(ct, 12, axis=1), atol=1e-5)  # 180-deg periodic in psiT
+
+
+def test_uncapped_termini_get_terminal_terms():
+    term = cmap.load_library(cmap.TERMINAL)[0]
+    ens, atom = _ensemble(["LYS", "GLY", "SER"], phi_psi_k=2.0)
+    _carboxylate(ens, atom, 3)
+    out = cmap.build_backbone_terms(ens)["molecules"]["P"]
+    labels = [t[2].split()[1] for t in out["types"]]
+    assert labels == ["LYS|GLY|SER", "C-term"]
+    five, grid, _ = out["types"][1]
+    assert five == ["C_P_2", "N_P_3", "CA_P_3", "C_P_3", "O2_P_3"]
+    np.testing.assert_allclose(grid, term["CT|SER"])
+    dih = ens.meGO_bonded_interactions["P"]["dihedrals"]
+    quads = [tuple(x) for x in dih[["ai", "aj", "ak", "al"]].to_numpy()]
+    psi1 = (atom[(1, "N")], atom[(1, "CA")], atom[(1, "C")], atom[(2, "N")])
+    phi3 = (atom[(2, "C")], atom[(3, "N")], atom[(3, "CA")], atom[(3, "C")])
+    assert phi3 not in quads  # replaced by the C-terminal CMAP, as are the N-CA-C-O1/O2 cosines
+    assert not any(q[3] in (atom[(3, "O1")], atom[(3, "O2")]) for q in quads)
+    rows = dih[(dih[["ai", "aj", "ak", "al"]].to_numpy() == np.array(psi1)).all(axis=1)]
+    assert sorted(rows["per"]) == [1, 2, 3, 4, 5, 6] and (rows["funct"] == 9).all()  # only the fitted Fourier series
+    np.testing.assert_allclose(sorted(rows["phi_k"]), sorted(np.round(term["NT|LYS"][:, 0], 5)))
