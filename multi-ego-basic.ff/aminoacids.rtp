@@ -39,7 +39,8 @@
  [ impropers ]
     N    -C    CA    H     gi_1
  [ dihedrals ]
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
 
 [ NH2 ]
  [ atoms ]
@@ -86,7 +87,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
 
@@ -143,7 +145,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -204,7 +207,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -257,7 +261,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -301,7 +306,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    SG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -343,7 +349,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    SG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -395,7 +402,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -454,7 +462,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -493,7 +502,8 @@
     N    -C    CA    H      gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
 
@@ -555,7 +565,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -608,7 +619,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB   CG1     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -660,7 +672,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -713,7 +726,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -769,7 +783,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -842,7 +857,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -889,7 +905,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_56P
+  -CA    -C     N    CA     gd_56Pw
+  -CA    -C     N    CA     gd_56Pt
 ;  -C     N    CA     C     gd_54
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
    CA     N    CD    CG     gd_zero  ; zero: 3-fold ring torsion strains the 5-ring (pucker set by angles)
@@ -934,7 +951,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    OG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -981,7 +999,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB   OG1     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -1070,7 +1089,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -1146,7 +1166,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB    CG     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO
@@ -1195,7 +1216,8 @@
     C    CA    +N     O     gi_1
  [ dihedrals ]
 ;  ai    aj    ak    al   gromos type
-  -CA    -C     N    CA     gd_14
+  -CA    -C     N    CA     gd_14w
+  -CA    -C     N    CA     gd_14t
    -C     N    CA     C     gd_cmap  ; backbone phi: coil CMAP written by multi-eGO
     N    CA    CB   CG1     gd_34
     N    CA     C    +N     gd_cmap  ; backbone psi: coil CMAP written by multi-eGO

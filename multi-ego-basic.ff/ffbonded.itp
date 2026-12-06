@@ -513,6 +513,11 @@
 ; CHn-OE-C-CHn (ester lipid)	5.7
 ;
 #define gd_14   180.000       33.5          2
+; Backbone omega (cmap_rebuild Stage 0, 7 Dec 2026): gd_14w (n=2, width) + gd_14t (n=1, trans bias), replacing gd_14 on -CA -C N CA.
+; Curvature at trans 4*k2 + k1 = 227 kJ/mol/rad^2 -> sd 6 deg at 300 K (exp 5-6; gd_14 alone gave 7.9);
+; n=1: cis penalty 2*k1 = 10 kJ/mol on top of sterics (cap bonds ACE-X / X-NME had dG_cis 0.7-7.7 kJ/mol). gd_14 is kept for Arg CD-NE-CZ-NH1.
+#define gd_14w  180.000       55.5          2
+#define gd_14t    0.000        5.0          1
 ; -C-N,NT,NE,NZ,NR-	8.0
 ;
 #define gd_15   180.000       41.8          2
@@ -913,7 +918,11 @@
 ; Backbone dihedral angle -N-CA-C-N  PRO
 ;
 #define gd_56P    180.000     31.0     2
-; Omega dihedral - PRO
+; Omega dihedral - PRO (old single term; the rtp now uses gd_56Pw + gd_56Pt)
+#define gd_56Pw   180.000     55.5     2
+#define gd_56Pt     0.000      2.5     1
+; Omega X-Pro (cmap_rebuild Stage 0, 7 Dec 2026): n=2 width term + n=1 trans bias; 4*k2 + k1 = kT/sigma^2 for sigma 6 deg at 300 K;
+; cis penalty 2*k1 = 5 kJ/mol on top of the steric term (ACE-Pro dG_cis 1.1 -> about 6 kJ/mol, ~10 % cis)
 ;
 #define gd_zero   0.000  0.000 3
 ; placeholder for the backbone phi/psi torsions: their potential is the coil CMAP written by multi-eGO
