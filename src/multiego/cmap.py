@@ -31,8 +31,10 @@ residue with a carboxylate (atoms O1/O2, aminoacids.c.tdb [COO-]) gets a CMAP ov
 instead of the old rtp phi cosines and the c.tdb N-CA-C-O1/O2 cosines. Both were fitted at 300 K by exact reweighting of
 bare mg runs to Amber ff19SB/OPC zwitterionic peptides H3N+-X-AA-NHMe and Ac-AA-X-COO- (200 ns each; tools/terminal).
 Amber, not CHARMM36m, because c36m makes the C-terminal residue too beta (Ala 3J(HN,Ha) 8.1 Hz vs exp 6.5) and has
-frozen/floppy terminal chi1 (missing CT1-CT2 torsions next to CC/NH3). The grid is 180-deg periodic in psiT, so putting
-it on O2 alone treats both oxygens alike.
+frozen/floppy terminal chi1 (missing CT1-CT2 torsions next to CC/NH3). Amber's C-terminal residues are too PPII for
+some types, so the Amber target was reweighted (max-ent on phi) to C-terminal 3J(HN,Ha): Ser 7.57, Thr 8.25, Ile 7.45,
+Val 7.61 Hz (AX dipeptides, Hagarman et al. 2006) and, without data, Cys/Phe/Trp/Tyr 7.5 Hz (assumed). The grid is 180-deg periodic in psiT, so putting it on O2 alone treats both
+oxygens alike.
 Set MEGO_NO_TERMINAL=1 to keep the old terminal cosines.
 """
 

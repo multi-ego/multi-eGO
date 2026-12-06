@@ -10,6 +10,12 @@ library (tools/coil_cmap): sigma 7.5 deg, floor 0.01 x uniform, |V| <= 6 kT, gau
 
 python fit/fit_termini.py  -> fit/terminal_300K.npz, fit/fit_report.txt, fit/fit_termini.png
 TARGET=amber python fit/fit_termini.py -> the same files with suffix _amber (target Amber ff19SB/OPC peptides)
+
+Experimental correction (Amber target only; EXPCORR=0 to skip): the C-terminal phi of Amber is too PPII for Ser, Thr,
+Ile and Val (3J(HN,Ha) 6.41/6.79/7.02/7.17 Hz vs 7.57/8.25/7.45/7.61 Hz for the AX dipeptides of Hagarman et al. 2006);
+Cys, Phe, Trp and Tyr have no C-terminal data and are moved to an assumed 7.5 Hz. For these residues the target
+frames are reweighted by maximum entropy, w = exp(-lam J(phi)), with lam such that the mean 3J(HN,Ha) (average of four
+Karplus sets) equals the experimental value; the CMAP is then fitted to the reweighted target.
 """
 
 import os
@@ -48,6 +54,35 @@ THREE = dict(
     V="VAL",
 )
 L = lambda s, n: dict(np.load(f"fit/ang/{s}_{n}.npz"))
+# C-terminal 3J(HN,Ha) targets, Hz (user decisions 6 Dec 2026). S T I V: Hagarman et al. J Phys Chem B 110:6979 (2006),
+# AX dipeptides. C F W Y: no C-terminal data found -> assumed 7.5 Hz (Amber 6.6-7.1, the measured non-Ala AX are 7.1-8.3).
+EXPCORR = (
+    {"S": 7.57, "T": 8.25, "I": 7.45, "V": 7.61, "C": 7.5, "F": 7.5, "W": 7.5, "Y": 7.5}
+    if (TGT == "amber" and os.environ.get("EXPCORR", "1") != "0")
+    else {}
+)
+# 3J(HN,Ha) Karplus (A, B, C, theta): Vuister-Bax 93, Wang-Bax 96, Hu-Bax 97, Vogeli 07
+KARPLUS = [(6.51, -1.76, 1.60, -60), (6.98, -1.38, 1.72, -60), (7.09, -1.42, 1.55, -60), (7.97, -1.26, 0.63, -60)]
+
+
+def j_hnha(phi):
+    c = [np.cos(np.radians(np.asarray(phi) + th)) for *_, th in KARPLUS]
+    return np.mean([a * ci**2 + b * ci + cc for (a, b, cc, _), ci in zip(KARPLUS, c)], axis=0)
+
+
+def maxent(phi, jexp):
+    """frame weights exp(-lam J) whose mean J equals jexp; returns (w, lam, n_eff fraction)"""
+    J = j_hnha(phi)
+    d = J - J.mean()
+    f = lambda lam: (np.exp(-lam * d) * J).sum() / np.exp(-lam * d).sum() - jexp
+    lo, hi = -5.0, 5.0
+    for _ in range(100):  # bisection; f decreases with lam
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if f(mid) > 0 else (lo, mid)
+    lam = 0.5 * (lo + hi)
+    w = np.exp(-lam * d)
+    w /= w.sum()
+    return w, lam, 1.0 / (w**2).sum() / len(w)
 
 
 def kern():
@@ -153,7 +188,15 @@ for x in AA:
     # ---------------- C-terminus
     A, B, F = L(TGT, f"ct_{x}"), L("mgbare", f"ct_{x}"), L("mgfull", f"ct_{x}")
     pool = lambda D: (np.r_[D["phi4"], D["phi4"]], np.r_[D["psiTa"], D["psiTb"]])
-    PA, PB = sm2(h2(*pool(A))), sm2(h2(*pool(B)))
+    wA = None
+    if x in EXPCORR:
+        wA, lam, ne = maxent(A["phi4"], EXPCORR[x])
+        P(
+            f"   exp correction {x}: 3J(HN,Ha) {j_hnha(A['phi4']).mean():.2f} -> {EXPCORR[x]:.2f} Hz, lam {lam:+.3f}/Hz, "
+            f"n_eff {ne:.2f}"
+        )
+        wA = np.r_[wA, wA]
+    PA, PB = sm2(h2(*pool(A), wA)), sm2(h2(*pool(B)))
     fl2 = FLOOR / NB**2
     V2 = -kT * np.log((PA + fl2) / (PB + fl2))
     V2 -= (PA * V2).sum()
@@ -162,12 +205,14 @@ for x in AA:
     Gd = 0.5 * (Gd + np.roll(Gd, 12, axis=1))  # enforce psiT 180-deg periodicity exactly
     phB, psB = pool(B)
     wc = np.exp(-bil(Gd, phB, psB) / kT)  # both pooled copies carry the same weight because Gd is 180-periodic
-    hA, hF, hB = h2(*pool(A)), h2(*pool(F)), h2(*pool(B))
+    hA, hF, hB = h2(*pool(A), wA), h2(*pool(F)), h2(*pool(B))
     hN = h2(phB, psB, wc)
     jc = (jsd(hA, hF), jsd(hA, hB), jsd(hA, hN))
     j1 = (jsd(hA.sum(1), hF.sum(1)), jsd(hA.sum(1), hN.sum(1)), jsd(hA.sum(0), hF.sum(0)), jsd(hA.sum(0), hN.sum(0)))
     wcs = np.exp(-bil(Gd, B["phi4"], B["psiTb"]) / kT)
     neff_c = wcs.sum() ** 2 / (wcs**2).sum() / len(wcs)
+    if x in EXPCORR:
+        P(f"   {x} 3J(HN,Ha) of bare+V_C (reweighted): {(wcs * j_hnha(B['phi4'])).sum() / wcs.sum():.2f} Hz")
     out[f"CT|{THREE[x]}"] = Gd.astype(np.float32)
     P(
         f"{x}  {jn[0]:.3f} {jn[1]:.3f} {jn[2]:.3f}  neff {neff_n:.2f}  |  {jc[0]:.3f} {jc[1]:.3f} {jc[2]:.3f}  neff {neff_c:.2f}"
@@ -182,6 +227,11 @@ meta = (
     f"zwitterionic peptides nt_X=H3N+-X-AA-NHMe, ct_X=Ac-AA-X-COO- (200 ns each); bare = multi-eGO 4fd91b81 mg "
     f"without terminal torsions. NT|X rows (k kJ/mol, phase deg, n) type 9 on N-CA-C-N(+1) of the first residue; "
     f"CT|X 24x24 CMAP (phi outer, from -180) on C(-1)-N-CA-C-O2 of the last residue, kJ/mol"
+    + (
+        f"; CT target max-ent reweighted to C-terminal 3J(HN,Ha) of Hagarman 2006 for {sorted(EXPCORR)}"
+        if EXPCORR
+        else ""
+    )
 )
 np.savez_compressed(f"fit/terminal_300K{TAG}.npz", **out, _meta=np.array([meta]))
 open(f"fit/fit_report{TAG}.txt", "w").write("\n".join(rep) + "\n")
