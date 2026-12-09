@@ -24,6 +24,9 @@ backbone-dependent library (averaged over the model's phi at that psi) while the
 (AAQAA/exp_benchmarks/local_fix/psichi_rw.py, psichi_refit.py). The grid absorbs the n=1 chi1 term of
 aminoacids.rtp ("chi1 rotamer fit", funct 9), which is removed from the residues that get the CMAP; the n=3 term stays.
 Set MEGO_NO_PSICHI=1 to leave the CMAP out (and keep the n=1 term).
+HIS, PHE and TYR get a second side-chain CMAP, (phi', chi1) on C(i-1)-N-CA-CB-CG, from ``data/phichi_cmap_300K.npz``:
+Dunbrack's chi1 also depends on phi (beta vs PPII), which the (psi, chi1) grid cannot resolve
+(cmap_rebuild/phichi/fit.py, fitted on top of h013h + psi-chi1). Set MEGO_NO_PHICHI=1 to leave it out.
 
 Uncapped chain termini (``data/terminal_300K.npz``, since 5 Dec 2026): the first residue of a chain without a left
 neighbour gets a Fourier series (type 9, n = 1..6) on psi = N-CA-C-N(+1) instead of the old rtp psi cosines, and a last
@@ -49,6 +52,7 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 LIBRARY = os.path.join(DATA_DIR, "coil_cmap_300K.npz")
 TERMINAL_COSINES = os.path.join(DATA_DIR, "backbone_terminal_cosines.json")
 PSICHI = os.path.join(DATA_DIR, "psichi_cmap_300K.npz")
+PHICHI = os.path.join(DATA_DIR, "phichi_cmap_300K.npz")
 TERMINAL = os.path.join(DATA_DIR, "terminal_300K.npz")
 # chi1 gamma atom: CMAP over (G-CB-CA-C, CB-CA-C-N(i+1)) = (chi1 - 125, psi + 125) deg
 GAMMA1 = {"SER": "OG", "CYS": "SG", "THR": "OG1", "VAL": "CG1", "ILE": "CG1"}
@@ -114,6 +118,9 @@ def build_backbone_terms(meGO_ensemble, library_path=LIBRARY):
     """
     grids, meta = load_library(library_path)
     psichi = load_library(PSICHI)[0] if os.path.exists(PSICHI) and not os.environ.get("MEGO_NO_PSICHI") else {}
+    phichi = (
+        load_library(PHICHI)[0] if psichi and os.path.exists(PHICHI) and not os.environ.get("MEGO_NO_PHICHI") else {}
+    )
     cosines = load_terminal_cosines()
     terminal = load_library(TERMINAL)[0] if os.path.exists(TERMINAL) and not os.environ.get("MEGO_NO_TERMINAL") else {}
     topo = meGO_ensemble.topology_dataframe
@@ -157,6 +164,11 @@ def build_backbone_terms(meGO_ensemble, library_path=LIBRARY):
                 # the grid includes the n=1 chi1 term of aminoacids.rtp ("chi1 rotamer fit"): drop it, keep n=3
                 chi1 = _torsion_mask(dihedrals, [atom[(r, n)][0] for n in ("N", "CA", "CB", g)])
                 drop |= chi1 & (pd.to_numeric(dihedrals.get("per"), errors="coerce") == 1)
+            # (phi', chi1) for HIS/PHE/TYR: fitted on top of the psi-chi1 grid, so only where that grid is applied
+            if has_left and has_right and x in phichi and x in psichi and (r, g) in atom and (r, "CB") in atom:
+                five = [atom[(r - 1, "C")], atom[(r, "N")], atom[(r, "CA")], atom[(r, "CB")], atom[(r, g)]]
+                cmap_rows.append([a[0] for a in five] + [1])
+                types.append(([a[1] for a in five], phichi[x], f"{resname[r]}{r} phi-chi1"))
             # uncapped C-terminal carboxylate: (phi, psiT) CMAP over C(-1)-N-CA-C-O2
             ct_key = f"CT|{x}"
             if has_left and not has_right and ct_key in terminal and (r, "O2") in atom:

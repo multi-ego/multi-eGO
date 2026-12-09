@@ -231,6 +231,53 @@ def test_psichi_cmap_for_residues_with_chi1():
     ]
 
 
+def test_phichi_cmap_for_his_phe_tyr():
+    phichi = cmap.load_library(cmap.PHICHI)[0]
+    assert set(phichi) == {"HIS", "PHE", "TYR"}
+    ens, atom = _ensemble(["ALA", "PHE", "PHE", "ALA"])
+    topo = ens.topology_dataframe
+    extra = []
+    for r in (2, 3):
+        for name in ("CB", "CG"):
+            n = len(topo) + len(extra) + 1
+            atom[(r, name)] = n
+            extra.append(
+                {
+                    "number": str(n),
+                    "resnum": str(r),
+                    "resname": "PHE",
+                    "name": name,
+                    "sb_type": f"{name}_P_{r}",
+                    "molecule_name": "P",
+                }
+            )
+    ens.topology_dataframe = pd.concat([topo, pd.DataFrame(extra)], ignore_index=True)
+    out = cmap.build_backbone_terms(ens)["molecules"]["P"]
+    labels = [t[2] for t in out["types"]]
+    assert labels == [
+        "PHE2 psi-chi1",
+        "PHE2 phi-chi1",
+        "PHE2 ALA|PHE|PHE",
+        "PHE3 psi-chi1",
+        "PHE3 phi-chi1",
+        "PHE3 PHE|PHE|ALA",
+    ]
+    np.testing.assert_allclose(out["types"][1][1], phichi["PHE"])
+    assert list(out["cmap"].iloc[1][["ai", "aj", "ak", "al", "am"]]) == [
+        atom[(1, "C")],
+        atom[(2, "N")],
+        atom[(2, "CA")],
+        atom[(2, "CB")],
+        atom[(2, "CG")],
+    ]
+    os.environ["MEGO_NO_PHICHI"] = "1"
+    try:
+        labels = [t[2] for t in cmap.build_backbone_terms(ens)["molecules"]["P"]["types"]]
+    finally:
+        del os.environ["MEGO_NO_PHICHI"]
+    assert "PHE2 phi-chi1" not in labels
+
+
 def _carboxylate(ens, atom, r):
     """turn O of residue r into O1, add O2 and the N-CA-C-O1/O2 cosines of aminoacids.c.tdb"""
     topo = ens.topology_dataframe
