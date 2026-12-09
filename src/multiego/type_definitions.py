@@ -440,7 +440,9 @@ PAIR_RMIN = {("H", "O"): 0.190, ("N", "O"): 0.285, ("C", "H"): 0.30, ("CAH", "CA
 # - 2 Dec 2026: H-bond scale x1.5 (H-O 3.0, N-O 1.5, C-H 1.5) with the low-nucleation coil CMAP (theta-0.3 J max-ent
 #   reweighting, alpha-L kept): Lifson-Roig v_A 0.111 -> 0.076 at unchanged w_A, 1J(N,Ca) MSD -0.80 -> -0.14 Hz,
 #   beta hairpins / sheets stable to higher temperature (GB1 native state to ~200 K vs ~150 K)
-PAIR_EPS = {("H", "O"): 3.0, ("N", "O"): 1.5, ("C", "H"): 1.5, ("CAH", "CH1b"): 0.095}
+# - 9 Dec 2026 (rebuilt coil CMAP h013h, cmap_rebuild): backbone H-bond x1.15 (H-O 3.45, N-O 1.725, C-H 1.725); with h013h
+#   AAXAA vs Moreau RMSD 0.11 kcal/mol (no Pro), A15 f_h 0.25 at 303 K, GB1 hairpin native to ~225 K
+PAIR_EPS = {("H", "O"): 3.45, ("N", "O"): 1.725, ("C", "H"): 1.725, ("CAH", "CH1b"): 0.095}
 # - 4 Dec 2026 ("gg06"): Gly CA (CAH2) repulsive to every side-chain type and to itself (Gly-rich IDPs over-collapsed)
 GLY_CA_REPULSIVE = ("CH", "CH1", "CH1b", "CH1t", "CH2", "CH2b", "CH2r", "CH2t", "CH3", "CH3b", "CH3t", "CR", "CS", "CZ",
                     "NE", "NL", "NR", "NRd", "NT", "NZ", "OA", "OAr", "OM", "OS", "SH", "SM", "CAH2")
