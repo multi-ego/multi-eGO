@@ -1,0 +1,14 @@
+integrator = steep
+emtol = 500
+nsteps = 20000
+cutoff-scheme = Verlet
+nstlist = 20
+pbc = xyz
+coulombtype = PME
+rcoulomb = 1.2
+vdwtype = Cut-off
+vdw-modifier = Force-switch
+rvdw-switch = 1.0
+rvdw = 1.2
+DispCorr = no
+fourierspacing = 0.12

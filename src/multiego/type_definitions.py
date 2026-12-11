@@ -225,6 +225,11 @@ atom_type_combinations = [
     # Tuple of atom type combinations for LJ14 pairs
     ("backbone_nitrogen", "sidechain_cb", None, 5.0e-7, -1),
     ("first_backbone_nitrogen", "backbone_nitrogen", None, 4.0e-6, 1),
+    # softer 1-5 backbone repulsions than the generic nonlocal c12: c12/r^12 = kT(300 K) at the 10th percentile of
+    # the crystal-helix distance. O(i)-C(i+1) 0.288 nm (n->pi* contact, median 0.300; generic O-C c12 2.064e-6 puts
+    # kT at 0.311 nm and stretches N(i+3)..O(i)); C(i)-N(i+2) 0.320 nm (median 0.330; generic N-C c12 3.421e-6)
+    ("backbone_oxygen", "backbone_carbonyl", None, 8.12e-7, 1),
+    ("backbone_carbonyl", "backbone_nitrogen", None, 2.88e-6, 2),
 ]
 
 # Special non-local interactions different from basic mg combination rules
@@ -397,14 +402,51 @@ except Exception:
 # Energies of atomtype interaction matrix
 SCALE = 1
 EMAX = 0.20 * SCALE
-EMAX_SC_BKBN = 0.16 * SCALE
+# EMAX_SC_BKBN x0.6 (0.16 -> 0.096) with the Gly CA rule below ("gg06", 4 Dec 2026): IDP Rg of CTD2, SH4UD, hNL3cyt,
+# A1, M10R within 10 % of SAXS (RMS 6.7 %; defaults without it: LR estimate RMS 14 %, A1 family -13 to -27 %)
+EMAX_SC_BKBN = 0.096 * SCALE
 EMAX_BKBN = 0.17 * SCALE
 # Threshold probability for contact matrix, they define the energy scaling and rep vs attraction atomtype itneraction
+# P_TH 0.54/2 (was 0.55/2): retuned upstream (ATDhisto cb3a5f5c/da09043e) with the OAr/NRd/CH2t/CR matrix update
 P_TH = 0.54/2
-P_TH_SC_BKBN = 0.017
+# P_TH_SC_BKBN: the 0.0125 IDP-Rg fit (30 Nov 2026; SAXS Rg of 16 IDPs + 3 A1 variants, RMS 6.1%, Gly CA (CAH2)
+# counted as backbone) was made with sc-bkbn probabilities = p_density_allpdbs. The ATDhisto matrix update (Dec 2026)
+# takes them from the per-PDB density instead (~1.46x higher, geo-mean): 0.018 keeps the total attractive sc-bkbn
+# energy of the 0.0125 fit (12.36 vs 12.38) -- iso-energy rescale, Rg not yet re-checked. Upstream ATDhisto uses 0.017
+# (CAH2 not backbone).
+P_TH_SC_BKBN = 0.018
 P_TH_BKBN = 0.4/2
 # OM atomtype scaling factor. Probability is reduced by a factor to account for the protonation simmetry-breaking that can be found in protein cores 
 OM_SCALEDOWN = 1
+# sigma of attractive pairs: "exp_aver" (rmin = soft-min of the contact histogram, ~5th percentile)
+# or "rrep" (sigma = c12_rep^(1/12) from the repulsive table, rmin at the contact peak)
+ATT_SIGMA = "rrep"
+# separate energy scale of the attractive H-acceptor pairs (H with O, OA, OM, OS); None = part of their class
+EMAX_HB = None
+# per atomtype-pair overrides: PAIR_RMIN {(atp1, atp2): rmin nm} for attractive pairs (instead of ATT_SIGMA),
+# PAIR_EPS {(atp1, atp2): epsilon} (positive = attractive) instead of the probability-derived energy
+# Defaults (27 Nov 2026):
+# - backbone H-bond made mildly directional by splitting it over H-O, N-O and C-H (minima from crystal H-bonds:
+#   H..O 0.20, N..O 0.293 (rrep), C..H 0.31 nm); H-O : N-O : C-H = 2 : 1 : 1, scale (x0.90) tuned to ~20% DSSP helix
+#   of Ac-(AAQAA)3-NH2 at 303 K with the coil CMAP refitted on this prior (refit whenever these values change)
+# - CA-CA minimum 0.47 nm (crystal nonlocal CA-CA peak ~0.465; rrep 0.515 put antiparallel non-H-bonded pairs on the wall)
+# - CA-CB(Val/Ile, CH1b) attractive like CA-CB(Thr) (contact probability 0.009 fell just below P_TH_SC_BKBN)
+# - 5 Dec 2026: H-bond minimum moved toward the crystal beta geometry (H..O 0.195 / N..O 0.292 in sheets, 0.207 / 0.298
+#   in helices): H-O 0.190, N-O 0.285, C-H 0.30 nm (combined minimum H..O 0.190).  MD H-bond geometry follows (GB1 cross-strand
+#   H..O mode 0.204 -> 0.196), dipeptide 3J unchanged, Ala Lifson-Roig v 0.074 -> 0.062; no measurable beta stabilisation.
+#   Coil CMAP = boxRJM library (AAQAA/exp_benchmarks/local_fix/ashape): alpha-R shape kept, dipeptide 3J held, guest ddG
+#   calibrated in MD (AAXAA ddG RMSD 0.08 kcal/mol vs Moreau).
+PAIR_RMIN = {("H", "O"): 0.190, ("N", "O"): 0.285, ("C", "H"): 0.30, ("CAH", "CAH"): 0.47}
+# - 2 Dec 2026: H-bond scale x1.5 (H-O 3.0, N-O 1.5, C-H 1.5) with the low-nucleation coil CMAP (theta-0.3 J max-ent
+#   reweighting, alpha-L kept): Lifson-Roig v_A 0.111 -> 0.076 at unchanged w_A, 1J(N,Ca) MSD -0.80 -> -0.14 Hz,
+#   beta hairpins / sheets stable to higher temperature (GB1 native state to ~200 K vs ~150 K)
+# - 9 Dec 2026 (rebuilt coil CMAP h013h, cmap_rebuild): backbone H-bond x1.15 (H-O 3.45, N-O 1.725, C-H 1.725); with h013h
+#   AAXAA vs Moreau RMSD 0.11 kcal/mol (no Pro), A15 f_h 0.25 at 303 K, GB1 hairpin native to ~225 K
+PAIR_EPS = {("H", "O"): 3.45, ("N", "O"): 1.725, ("C", "H"): 1.725, ("CAH", "CH1b"): 0.095}
+# - 4 Dec 2026 ("gg06"): Gly CA (CAH2) repulsive to every side-chain type and to itself (Gly-rich IDPs over-collapsed)
+GLY_CA_REPULSIVE = ("CH", "CH1", "CH1b", "CH1t", "CH2", "CH2b", "CH2r", "CH2t", "CH3", "CH3b", "CH3t", "CR", "CS", "CZ",
+                    "NE", "NL", "NR", "NRd", "NT", "NZ", "OA", "OAr", "OM", "OS", "SH", "SM", "CAH2")
+PAIR_EPS.update({("CAH2", t): -1.0 for t in GLY_CA_REPULSIVE})
 
 SHOW = False
 
@@ -415,7 +457,7 @@ PKL = "atdhisto.pkl"
 PKL_SB = "atdhisto.pkl"
 # R2_CORR_SB_= "scbk_correction_3res.csv" # Correction for sc-bkbn interactions # TODO merge the r2 in pkl file or viceversa
 # PKL_SB = None#"atdhisto_sb.pkl" 
-matrix = InteractionMatrix(pkl_file=PKL, emax = EMAX, c12_rep_df = _c12_df, pth=P_TH, pth_bkbn=P_TH_BKBN, show=SHOW, emax_bkbn=EMAX_BKBN, pth_sc_bkbn=P_TH_SC_BKBN, emax_sc_bkbn=EMAX_SC_BKBN, om_scaledown=OM_SCALEDOWN, pkl_file2=PKL_SB)#, r2_corr_sb=R2_CORR_SB_)
+matrix = InteractionMatrix(pkl_file=PKL, emax = EMAX, c12_rep_df = _c12_df, pth=P_TH, pth_bkbn=P_TH_BKBN, show=SHOW, emax_bkbn=EMAX_BKBN, pth_sc_bkbn=P_TH_SC_BKBN, emax_sc_bkbn=EMAX_SC_BKBN, om_scaledown=OM_SCALEDOWN, pkl_file2=PKL_SB, att_sigma=ATT_SIGMA, emax_hb=EMAX_HB, pair_rmin=PAIR_RMIN, pair_eps=PAIR_EPS)#, r2_corr_sb=R2_CORR_SB_)
 special_non_local = matrix.special_nonlocal_dict
 
 # Verify that every attractive special interaction carries an epsilon at least

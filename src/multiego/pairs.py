@@ -1,4 +1,4 @@
-from . import bonded, type_definitions, interaction_matrix
+from . import bonded, type_definitions, interaction_matrix, sidechain
 from .model_config import config
 
 from collections import defaultdict, deque
@@ -216,6 +216,9 @@ def make_pairs_exclusion_topology(meGO_ensemble, args, meGO_LJ_14=None):
             pairs.drop_duplicates(subset=["ai", "aj"], keep="first", inplace=True, ignore_index=True)
             pairs.drop(columns="_priority", inplace=True)
             pairs.sort_values(by=["ai", "aj"], inplace=True, ignore_index=True)
+
+            # side-chain / backbone rotamer correction of the prior (data/sidechain_pairs.json)
+            pairs = sidechain.apply(pairs, reduced_topology, meGO_ensemble.sbtype_mg_c12_dict)
 
         pairs_molecule_dict[molecule] = pairs
 

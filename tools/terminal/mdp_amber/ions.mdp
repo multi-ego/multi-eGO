@@ -1,0 +1,12 @@
+integrator = steep
+nsteps = 0
+cutoff-scheme = Verlet
+nstlist = 20
+pbc = xyz
+coulombtype = PME
+rcoulomb = 1.0
+vdwtype = Cut-off
+vdw-modifier = Potential-shift
+rvdw = 1.0
+DispCorr = EnerPres
+fourierspacing = 0.12
