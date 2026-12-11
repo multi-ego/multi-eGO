@@ -471,6 +471,26 @@ PAIR_EPS.update({("H", t): EPS_SC_HB_H for t in SC_HB_ACCEPTORS_H})
 PAIR_EPS.update({("N", t): EPS_SC_HB_N for t in SC_HB_ACCEPTORS_N})
 PAIR_RMIN.update({("H", t): RMIN_SC_HB_H for t in SC_HB_ACCEPTORS_H})
 PAIR_RMIN.update({("N", t): RMIN_SC_HB_N for t in SC_HB_ACCEPTORS_N})
+# - 11 Dec 2026: heavy-atom side-chain H-bonds (no side-chain H in the model). Pairs = donor x acceptor chemistry (donors
+#   OA OAr NT NL NZ NE NRd NR, acceptors OA OAr OS OM NR and backbone O) kept only where the contact-distance KDE of the
+#   matrix data has an H-bond peak (mode <= 0.30 nm, >= 45 % of the density below 0.32 nm); r_min = that mode (nm).
+#   Left out (no peak): OAr accepting from N donors (NT/NL/NZ/NE-OAr, modes 0.35-0.38), NE with OA/OAr/OS, N donors with NR,
+#   NR-OS, NR-NR, O-NE, O-NR. One eps per class, starting values to be optimised.
+#   (matrix_rules/hb_pairs_data.txt, matrix_rules/PLAN.md)
+SC_HB_BBO = {("O", "OA"): 0.272, ("O", "OAr"): 0.264, ("O", "NT"): 0.292, ("O", "NL"): 0.282, ("O", "NZ"): 0.287,
+             ("O", "NRd"): 0.287}
+SC_HB_SCSC = {("OA", "OA"): 0.272, ("OA", "OAr"): 0.269, ("OA", "OS"): 0.269, ("OA", "OM"): 0.262, ("OA", "NR"): 0.274,
+              ("OAr", "OAr"): 0.267, ("OAr", "OS"): 0.262, ("OAr", "OM"): 0.257, ("OAr", "NR"): 0.267,
+              ("NT", "OA"): 0.294, ("NT", "OS"): 0.292, ("NT", "OM"): 0.289,
+              ("NL", "OA"): 0.284, ("NL", "OS"): 0.282, ("NL", "OM"): 0.277,
+              ("NZ", "OA"): 0.292, ("NZ", "OS"): 0.287, ("NZ", "OM"): 0.284, ("NE", "OM"): 0.282,
+              ("NRd", "OA"): 0.289, ("NRd", "OAr"): 0.294, ("NRd", "OS"): 0.284, ("NRd", "OM"): 0.284, ("NR", "OM"): 0.272}
+EPS_SC_HB_BBO = 0.85
+EPS_SC_HB_SCSC = 0.85
+PAIR_EPS.update({p: EPS_SC_HB_BBO for p in SC_HB_BBO})
+PAIR_EPS.update({p: EPS_SC_HB_SCSC for p in SC_HB_SCSC})
+PAIR_RMIN.update(SC_HB_BBO)
+PAIR_RMIN.update(SC_HB_SCSC)
 
 SHOW = False
 

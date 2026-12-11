@@ -46,6 +46,15 @@ def test_default_matrix_classes_and_sc_hbond():
         assert np.isclose(x["epsilon"], td.EPS_SC_HB_N)
         assert np.isclose(x["sigma"] * 2 ** (1 / 6), td.RMIN_SC_HB_N)
     assert frozenset(("N", "OAr")) not in m.pair_eps
+    # heavy-atom side-chain H-bonds: pair epsilon and r_min = data mode
+    for table, eps in ((td.SC_HB_BBO, td.EPS_SC_HB_BBO), (td.SC_HB_SCSC, td.EPS_SC_HB_SCSC)):
+        for (a, b), rmin in table.items():
+            x = att[frozenset((a, b))]
+            assert np.isclose(x["epsilon"], eps)
+            assert np.isclose(x["sigma"] * 2 ** (1 / 6), rmin)
+    assert len(td.SC_HB_SCSC) == 24 and len(td.SC_HB_BBO) == 6
+    for k in (("NT", "OAr"), ("NE", "OA"), ("NR", "NR"), ("O", "NE")):
+        assert frozenset(k) not in m.pair_eps
     # backbone H-bond untouched
     assert np.isclose(att[frozenset(("H", "O"))]["epsilon"], 3.45)
     # probability-derived pairs stay within [0.07, EMAX] of their class
