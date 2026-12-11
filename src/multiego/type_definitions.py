@@ -465,8 +465,8 @@ PAIR_EPS.update({("CAH2", t): -1.0 for t in GLY_CA_REPULSIVE})
 #   H-bond peak (mode 0.382 nm). Starting values, to be optimised.
 SC_HB_ACCEPTORS_H = ("OA", "OS", "OM", "OAr")
 SC_HB_ACCEPTORS_N = ("OA", "OS", "OM")
-EPS_SC_HB_H, RMIN_SC_HB_H = 1.7, 0.192
-EPS_SC_HB_N, RMIN_SC_HB_N = 0.85, 0.290
+EPS_SC_HB_H, RMIN_SC_HB_H = 0.5, 0.192  # step 3 reduced (was 1.7)
+EPS_SC_HB_N, RMIN_SC_HB_N = 0.25, 0.290  # step 3 reduced (was 0.85)
 PAIR_EPS.update({("H", t): EPS_SC_HB_H for t in SC_HB_ACCEPTORS_H})
 PAIR_EPS.update({("N", t): EPS_SC_HB_N for t in SC_HB_ACCEPTORS_N})
 PAIR_RMIN.update({("H", t): RMIN_SC_HB_H for t in SC_HB_ACCEPTORS_H})
@@ -485,8 +485,8 @@ SC_HB_SCSC = {("OA", "OA"): 0.272, ("OA", "OAr"): 0.269, ("OA", "OS"): 0.269, ("
               ("NL", "OA"): 0.284, ("NL", "OS"): 0.282, ("NL", "OM"): 0.277,
               ("NZ", "OA"): 0.292, ("NZ", "OS"): 0.287, ("NZ", "OM"): 0.284, ("NE", "OM"): 0.282,
               ("NRd", "OA"): 0.289, ("NRd", "OAr"): 0.294, ("NRd", "OS"): 0.284, ("NRd", "OM"): 0.284, ("NR", "OM"): 0.272}
-EPS_SC_HB_BBO = 0.85
-EPS_SC_HB_SCSC = 0.85
+EPS_SC_HB_BBO = 0.25  # step 3 reduced (was 0.85)
+EPS_SC_HB_SCSC = 0.25  # step 3 reduced (was 0.85)
 PAIR_EPS.update({p: EPS_SC_HB_BBO for p in SC_HB_BBO})
 PAIR_EPS.update({p: EPS_SC_HB_SCSC for p in SC_HB_SCSC})
 PAIR_RMIN.update(SC_HB_BBO)
