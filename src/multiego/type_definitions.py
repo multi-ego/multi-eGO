@@ -404,8 +404,18 @@ SCALE = 1
 EMAX = 0.20 * SCALE
 # EMAX_SC_BKBN x0.6 (0.16 -> 0.096) with the Gly CA rule below ("gg06", 4 Dec 2026): IDP Rg of CTD2, SH4UD, hNL3cyt,
 # A1, M10R within 10 % of SAXS (RMS 6.7 %; defaults without it: LR estimate RMS 14 %, A1 family -13 to -27 %)
-EMAX_SC_BKBN = 0.096 * SCALE
-EMAX_BKBN = 0.17 * SCALE
+# 11 Dec 2026 (Q_NORM below): with the old rule the sc-bkbn and bkbn-bkbn classes were normalised by a pair that
+# PAIR_EPS overrides (CH-CAH2, H-O), so their written pairs peaked at 0.087 and 0.126, never at EMAX. With Q_NORM the
+# scales are set to the values that keep those energies (least squares over the written pairs, max deviation 0.0013
+# sc-bkbn, 0.0007 bkbn-bkbn): EMAX_SC_BKBN 0.096 -> 0.084, EMAX_BKBN 0.17 -> 0.125.
+EMAX_SC_BKBN = 0.084 * SCALE
+EMAX_BKBN = 0.125 * SCALE
+# Q_NORM: per-class normalisation of the probability -> epsilon map (InteractionMatrix q_norm). 0.95: the 95 % quantile of
+# log(p/P_TH) over the written attractive pairs of a class (PAIR_EPS pairs and H with non-acceptors excluded) maps to
+# EMAX and the top 5 % saturate there. With the old rule (None) one sc-sc pair, SH-SH (p 3.84; next OM-NZ 2.51), set the
+# scale and the sc-sc median was 0.092; with 0.95, 15 sc-sc pairs reach EMAX and the attractive sc-sc sum rises x1.24.
+# Reweighting of the h013h IDP runs (matrix_rules/qnorm): Rg RMS 10.1 -> 8.0 %, MSD +4.7 -> -0.4 %; AAXAA f_h +0.001..+0.006.
+Q_NORM = 0.95
 # Threshold probability for contact matrix, they define the energy scaling and rep vs attraction atomtype itneraction
 # P_TH 0.54/2 (was 0.55/2): retuned upstream (ATDhisto cb3a5f5c/da09043e) with the OAr/NRd/CH2t/CR matrix update
 P_TH = 0.54/2
@@ -447,6 +457,20 @@ PAIR_EPS = {("H", "O"): 3.45, ("N", "O"): 1.725, ("C", "H"): 1.725, ("CAH", "CH1
 GLY_CA_REPULSIVE = ("CH", "CH1", "CH1b", "CH1t", "CH2", "CH2b", "CH2r", "CH2t", "CH3", "CH3b", "CH3t", "CR", "CS", "CZ",
                     "NE", "NL", "NR", "NRd", "NT", "NZ", "OA", "OAr", "OM", "OS", "SH", "SM", "CAH2")
 PAIR_EPS.update({("CAH2", t): -1.0 for t in GLY_CA_REPULSIVE})
+# - 11 Dec 2026: side chain-backbone H-bond. Backbone H and N with the side-chain acceptors get their own term, weaker
+#   than the backbone one and with its own minima (before: ordinary probability-derived sc-bkbn pairs, eps 0.075-0.086).
+#   Minima from the modes of the contact distributions of the matrix data: H..O 0.189 (OS, OM) - 0.204 (OA), N..O
+#   0.287 (OM) - 0.304 (OA). H : N = 2 : 1 as in the backbone H-bond; no C-H component (the carbons bonded to the side-chain
+#   acceptors, CS / CH2t / CH1t / CR, are shared with non-acceptor atoms). N-OAr left out: its N..O distribution has no
+#   H-bond peak (mode 0.382 nm). Starting values, to be optimised.
+SC_HB_ACCEPTORS_H = ("OA", "OS", "OM", "OAr")
+SC_HB_ACCEPTORS_N = ("OA", "OS", "OM")
+EPS_SC_HB_H, RMIN_SC_HB_H = 1.7, 0.192
+EPS_SC_HB_N, RMIN_SC_HB_N = 0.85, 0.290
+PAIR_EPS.update({("H", t): EPS_SC_HB_H for t in SC_HB_ACCEPTORS_H})
+PAIR_EPS.update({("N", t): EPS_SC_HB_N for t in SC_HB_ACCEPTORS_N})
+PAIR_RMIN.update({("H", t): RMIN_SC_HB_H for t in SC_HB_ACCEPTORS_H})
+PAIR_RMIN.update({("N", t): RMIN_SC_HB_N for t in SC_HB_ACCEPTORS_N})
 
 SHOW = False
 
@@ -457,7 +481,7 @@ PKL = "atdhisto.pkl"
 PKL_SB = "atdhisto.pkl"
 # R2_CORR_SB_= "scbk_correction_3res.csv" # Correction for sc-bkbn interactions # TODO merge the r2 in pkl file or viceversa
 # PKL_SB = None#"atdhisto_sb.pkl" 
-matrix = InteractionMatrix(pkl_file=PKL, emax = EMAX, c12_rep_df = _c12_df, pth=P_TH, pth_bkbn=P_TH_BKBN, show=SHOW, emax_bkbn=EMAX_BKBN, pth_sc_bkbn=P_TH_SC_BKBN, emax_sc_bkbn=EMAX_SC_BKBN, om_scaledown=OM_SCALEDOWN, pkl_file2=PKL_SB, att_sigma=ATT_SIGMA, emax_hb=EMAX_HB, pair_rmin=PAIR_RMIN, pair_eps=PAIR_EPS)#, r2_corr_sb=R2_CORR_SB_)
+matrix = InteractionMatrix(pkl_file=PKL, emax = EMAX, c12_rep_df = _c12_df, pth=P_TH, pth_bkbn=P_TH_BKBN, show=SHOW, emax_bkbn=EMAX_BKBN, pth_sc_bkbn=P_TH_SC_BKBN, emax_sc_bkbn=EMAX_SC_BKBN, om_scaledown=OM_SCALEDOWN, pkl_file2=PKL_SB, att_sigma=ATT_SIGMA, emax_hb=EMAX_HB, pair_rmin=PAIR_RMIN, pair_eps=PAIR_EPS, q_norm=Q_NORM)#, r2_corr_sb=R2_CORR_SB_)
 special_non_local = matrix.special_nonlocal_dict
 
 # Verify that every attractive special interaction carries an epsilon at least

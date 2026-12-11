@@ -29,7 +29,14 @@ class RemapUnpickler(pickle.Unpickler):
 
 class InteractionMatrix:
 
-    def __init__(self, pkl_file, emax=0.16, c12_rep_df=None, pth=None, show=False, pth_bkbn=None, emax_bkbn=None, pth_sc_bkbn=None, emax_sc_bkbn=None, om_scaledown=None, pkl_file2=None, r2_corr_sb=None, att_sigma="exp_aver", emax_hb=None, pair_rmin=None, pair_eps=None):
+    def __init__(self, pkl_file, emax=0.16, c12_rep_df=None, pth=None, show=False, pth_bkbn=None, emax_bkbn=None, pth_sc_bkbn=None, emax_sc_bkbn=None, om_scaledown=None, pkl_file2=None, r2_corr_sb=None, att_sigma="exp_aver", emax_hb=None, pair_rmin=None, pair_eps=None, q_norm=None):
+        # q_norm: normalisation of the probability -> epsilon map within each class (sc-sc, sc-bkbn, bkbn-bkbn).
+        #   None: x = log(p/pth) / max over all pairs of the class (original rule; the maximum may be a pair that pair_eps
+        #         later overrides, so the pairs actually written may never reach emax).
+        #   float q, or {"scsc": q, "scbb": q, "bbbb": q}: x = min(1, log(p/pth) / L_q), L_q = q-quantile of log(p/pth)
+        #         over the attractive pairs that are written with their probability-derived energy (no pair_eps, no H with
+        #         non-acceptors); pairs above L_q get emax. A class missing from the dict keeps the original rule.
+        self.q_norm = q_norm
         # att_sigma: how the LJ sigma of attractive pairs is set (rmin = 2^(1/6) sigma):
         #   "exp_aver" soft-min of the contact histogram (~5th percentile, the c12 average of make_mat)
         #   "rrep"     sigma = c12_rep^(1/12) from c12_rep_df, i.e. the attractive LJ shares sigma with the
@@ -69,7 +76,7 @@ class InteractionMatrix:
         """
         return float(round (value / resolution) * resolution)
 
-    def regall(self, ps, preference, emax, pth):
+    def regall(self, ps, preference, emax, pth, quantile=None, used=None):
         """
         Regularize the energy values to have minimum resolution in decimal places
         Arguments:
@@ -77,13 +84,32 @@ class InteractionMatrix:
         preference: (Now is 1). In principle it could be a reference probability per atomtype pair to reweight probabilities (e.g. water interaction probabilities)
         emax: maximum energy value
         pth: threshold probability to split attractive and repulsive interactions
+        quantile: None = normalise by the class maximum; q = normalise by the q-quantile of the attractive pairs in `used`
+                  and cap at 1 (see q_norm in __init__)
+        used: boolean mask of the pairs that define the normalisation (required with quantile)
         """
         e = - emax/np.log(1e-4) * np.log((ps + 1e-10)/(np.maximum(1e-4, preference*pth)))
-        e /= np.max(e)
+        if quantile is None:
+            e /= np.max(e)
+        else:
+            ref = np.quantile(e[used & (e > 0)], quantile)
+            e = np.minimum(e / ref, 1.0)
         e = np.where(e==-np.inf, -2, e)
         e = np.where(e > 0.0, 0.07 + e* (emax-0.07), e)
         # e = np.array([self.roundPartial(ei) for ei in e])
         return e
+
+    def _class_quantile(self, cls):
+        q = self.q_norm
+        return q.get(cls) if isinstance(q, dict) else q
+
+    def _norm_pairs(self, cond):
+        """pairs of a class that define the normalisation: written with their probability-derived energy (no pair_eps
+        override, not an H with a non-acceptor, which define_special_nonlocal_dict skips)"""
+        a1, a2 = self.atmat["attype1"], self.atmat["attype2"]
+        fixed = np.array([frozenset((a, b)) in self.pair_eps for a, b in zip(a1, a2)])
+        hskip = ((a1 == "H") & ~a2.isin(H_interactions)) | ((a2 == "H") & ~a1.isin(H_interactions))
+        return (~fixed & ~hskip.to_numpy())[cond.to_numpy()]
 
     def plot_energy_matrix(self, out_path = None, show = False):
         """
@@ -299,13 +325,16 @@ class InteractionMatrix:
         """
         # sc-sc
         condition_sc_sc = ~(self.atmat["attype1"].isin(bkbn_attypes) | self.atmat["attype2"].isin(bkbn_attypes))
-        self.atmat.loc[condition_sc_sc, "energy"] = np.array(self.regall(self.atmat.loc[condition_sc_sc, "probability"].to_numpy(), 1, self.emax, self.pth))
         # sc-bkbn
         condition_sc_bkbn = (self.atmat["attype1"].isin(bkbn_attypes) & ~self.atmat["attype2"].isin(bkbn_attypes)) | (self.atmat["attype2"].isin(bkbn_attypes) & ~self.atmat["attype1"].isin(bkbn_attypes))
-        self.atmat.loc[condition_sc_bkbn, "energy"] = np.array(self.regall(self.atmat.loc[condition_sc_bkbn, "probability"].to_numpy(), 1, self.emax_sc_bkbn, self.pth_sc_bkbn))
         # bkbn-bkbn
         condition_bkbn_bkbn = self.atmat["attype1"].isin(bkbn_attypes) & self.atmat["attype2"].isin(bkbn_attypes)
-        self.atmat.loc[ condition_bkbn_bkbn, "energy"] = np.array(self.regall(self.atmat.loc[condition_bkbn_bkbn, "probability"].to_numpy(), 1, self.emax_bkbn, self.pth_bkbn))
+        for cls, cond, emax, pth in (("scsc", condition_sc_sc, self.emax, self.pth),
+                                     ("scbb", condition_sc_bkbn, self.emax_sc_bkbn, self.pth_sc_bkbn),
+                                     ("bbbb", condition_bkbn_bkbn, self.emax_bkbn, self.pth_bkbn)):
+            q = self._class_quantile(cls)
+            used = self._norm_pairs(cond) if q is not None else None
+            self.atmat.loc[cond, "energy"] = np.array(self.regall(self.atmat.loc[cond, "probability"].to_numpy(), 1, emax, pth, quantile=q, used=used))
         # H-bond pairs on their own energy scale
         if self.emax_hb is not None:
             a1, a2 = self.atmat["attype1"], self.atmat["attype2"]
