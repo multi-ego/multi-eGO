@@ -492,6 +492,13 @@ PAIR_EPS.update({p: EPS_SC_HB_SCSC for p in SC_HB_SCSC})
 PAIR_RMIN.update(SC_HB_BBO)
 PAIR_RMIN.update(SC_HB_SCSC)
 
+# - 13 Dec 2026 (matrix_rules step 5 C, model M0): exact reweighting of the mr_s3 IDP runs (19 SAXS Rg, CMAP hsmg0.5) +
+#   AAXAA/A15/hairpin runs: the A1-family over-compaction is carried by aromatic ring CH contacts and the Gly backbone.
+#   Aromatic CH (type CH) attractive sc-sc eps x0.865 (floor 0.07), Gly CA (CAH2) repulsive c12 x1.365: IDP Rg RMS 9.6 -> 6.1 %
+#   (LOO 6.3 %), helix unchanged (AAGAA f_h 0.098 -> 0.094), GB1 ~+0.6 kJ/mol. MD round mr_s5 (15/19 IDPs done, 13 Dec): Rg RMS 6.4 %, MSD -0.5 % (mr_s3 same window 9.7 %, -5.7 %).
+SCSC_EPS_SCALE = {"CH": 0.865}
+REP_C12_SCALE = {"CAH2": 1.365}
+
 SHOW = False
 
 PKL = "atdhisto.pkl"
@@ -501,7 +508,7 @@ PKL = "atdhisto.pkl"
 PKL_SB = "atdhisto.pkl"
 # R2_CORR_SB_= "scbk_correction_3res.csv" # Correction for sc-bkbn interactions # TODO merge the r2 in pkl file or viceversa
 # PKL_SB = None#"atdhisto_sb.pkl" 
-matrix = InteractionMatrix(pkl_file=PKL, emax = EMAX, c12_rep_df = _c12_df, pth=P_TH, pth_bkbn=P_TH_BKBN, show=SHOW, emax_bkbn=EMAX_BKBN, pth_sc_bkbn=P_TH_SC_BKBN, emax_sc_bkbn=EMAX_SC_BKBN, om_scaledown=OM_SCALEDOWN, pkl_file2=PKL_SB, att_sigma=ATT_SIGMA, emax_hb=EMAX_HB, pair_rmin=PAIR_RMIN, pair_eps=PAIR_EPS, q_norm=Q_NORM)#, r2_corr_sb=R2_CORR_SB_)
+matrix = InteractionMatrix(pkl_file=PKL, emax = EMAX, c12_rep_df = _c12_df, pth=P_TH, pth_bkbn=P_TH_BKBN, show=SHOW, emax_bkbn=EMAX_BKBN, pth_sc_bkbn=P_TH_SC_BKBN, emax_sc_bkbn=EMAX_SC_BKBN, om_scaledown=OM_SCALEDOWN, pkl_file2=PKL_SB, att_sigma=ATT_SIGMA, emax_hb=EMAX_HB, pair_rmin=PAIR_RMIN, pair_eps=PAIR_EPS, q_norm=Q_NORM, scsc_eps_scale=SCSC_EPS_SCALE, rep_c12_scale=REP_C12_SCALE)#, r2_corr_sb=R2_CORR_SB_)
 special_non_local = matrix.special_nonlocal_dict
 
 # Verify that every attractive special interaction carries an epsilon at least

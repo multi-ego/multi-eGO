@@ -29,7 +29,7 @@ class RemapUnpickler(pickle.Unpickler):
 
 class InteractionMatrix:
 
-    def __init__(self, pkl_file, emax=0.16, c12_rep_df=None, pth=None, show=False, pth_bkbn=None, emax_bkbn=None, pth_sc_bkbn=None, emax_sc_bkbn=None, om_scaledown=None, pkl_file2=None, r2_corr_sb=None, att_sigma="exp_aver", emax_hb=None, pair_rmin=None, pair_eps=None, q_norm=None):
+    def __init__(self, pkl_file, emax=0.16, c12_rep_df=None, pth=None, show=False, pth_bkbn=None, emax_bkbn=None, pth_sc_bkbn=None, emax_sc_bkbn=None, om_scaledown=None, pkl_file2=None, r2_corr_sb=None, att_sigma="exp_aver", emax_hb=None, pair_rmin=None, pair_eps=None, q_norm=None, scsc_eps_scale=None, rep_c12_scale=None):
         # q_norm: normalisation of the probability -> epsilon map within each class (sc-sc, sc-bkbn, bkbn-bkbn).
         #   None: x = log(p/pth) / max over all pairs of the class (original rule; the maximum may be a pair that pair_eps
         #         later overrides, so the pairs actually written may never reach emax).
@@ -54,6 +54,11 @@ class InteractionMatrix:
         #            (positive = attractive); applied after EMAX_HB
         self.pair_rmin = {frozenset(k): v for k, v in (pair_rmin or {}).items()}
         self.pair_eps = {frozenset(k): v for k, v in (pair_eps or {}).items()}
+        # scsc_eps_scale: {atp: f} attractive sc-sc pairs containing atp (no pair_eps) get eps -> max(0.07, f eps) at fixed
+        #                 sigma (pairs at 0.07 stay); a pair with both atoms listed is scaled once (product not applied)
+        # rep_c12_scale:  {atp: g} repulsive pairs containing atp get c12 -> g c12
+        self.scsc_eps_scale = dict(scsc_eps_scale or {})
+        self.rep_c12_scale = dict(rep_c12_scale or {})
         self.atmat = self.build_matrix_dataframe(pkl_file, filename2=pkl_file2, r2_corr_sb=r2_corr_sb)
         self.emax = emax
         self.emax_bkbn = emax_bkbn if emax_bkbn is not None else emax
@@ -315,7 +320,8 @@ class InteractionMatrix:
                     "atomtypes": ([atom_pair.split("_")[0]], [atom_pair.split("_")[1]]),
                     "interaction": "rep",
                     "sigma": None,
-                    "epsilon": float(self.c12_rep_df.loc[((self.c12_rep_df["atp1"]==atp1) & (self.c12_rep_df["atp2"]==atp2)) | ((self.c12_rep_df["atp1"]==atp2) & (self.c12_rep_df["atp2"]==atp1)), "c12"].values[0]),
+                    "epsilon": float(self.c12_rep_df.loc[((self.c12_rep_df["atp1"]==atp1) & (self.c12_rep_df["atp2"]==atp2)) | ((self.c12_rep_df["atp1"]==atp2) & (self.c12_rep_df["atp2"]==atp1)), "c12"].values[0])
+                    * next((self.rep_c12_scale[t] for t in (atp1, atp2) if t in self.rep_c12_scale), 1.0),
                 })
         return special_nonlocal_dict
 
@@ -342,6 +348,13 @@ class InteractionMatrix:
             for cond, emax in ((condition_bkbn_bkbn, self.emax_bkbn), (condition_sc_bkbn, self.emax_sc_bkbn)):
                 m = hb & cond & (self.atmat["energy"] > 0)
                 self.atmat.loc[m, "energy"] = 0.07 + (self.atmat.loc[m, "energy"] - 0.07) * (self.emax_hb - 0.07) / (emax - 0.07)
+
+        # per-atomtype scale of attractive sc-sc pairs (before the explicit pair energies, which it does not touch)
+        for t, f in self.scsc_eps_scale.items():
+            e = self.atmat["energy"]
+            m = condition_sc_sc & ((self.atmat["attype1"] == t) | (self.atmat["attype2"] == t)) & (e > 0.07)
+            m &= ~self.atmat.apply(lambda r: frozenset((r["attype1"], r["attype2"])) in self.pair_eps, axis=1)
+            self.atmat.loc[m, "energy"] = np.maximum(0.07, f * e[m])
 
         # explicit pair energies
         for pair, eps in self.pair_eps.items():
