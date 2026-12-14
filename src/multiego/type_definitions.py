@@ -496,7 +496,10 @@ PAIR_RMIN.update(SC_HB_SCSC)
 #   AAXAA/A15/hairpin runs: the A1-family over-compaction is carried by aromatic ring CH contacts and the Gly backbone.
 #   Aromatic CH (type CH) attractive sc-sc eps x0.865 (floor 0.07), Gly CA (CAH2) repulsive c12 x1.365: IDP Rg RMS 9.6 -> 6.1 %
 #   (LOO 6.3 %), helix unchanged (AAGAA f_h 0.098 -> 0.094), GB1 ~+0.6 kJ/mol. MD round mr_s5 (15/19 IDPs done, 13 Dec): Rg RMS 6.4 %, MSD -0.5 % (mr_s3 same window 9.7 %, -5.7 %).
-SCSC_EPS_SCALE = {"CH": 0.865}
+# - 14 Dec 2026 (user, matrix_rules step 6 ch_generic.txt): the CH-only scale generalised to all aromatic ring types, CH + CR x0.85
+#   (one factor per pair). Exact RW on the 19 final mr_s5 runs: IDP Rg RMS 6.42 -> 6.42 %, MSD -0.45 -> +0.13 %, A1 family -1.2 -> -0.6 %,
+#   helix unchanged, beta +0.06 kJ/mol. (CH x0.865 alone was the M0 value.)
+SCSC_EPS_SCALE = {"CH": 0.85, "CR": 0.85}
 REP_C12_SCALE = {"CAH2": 1.365}
 
 SHOW = False

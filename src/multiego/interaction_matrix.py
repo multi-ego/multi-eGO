@@ -350,11 +350,14 @@ class InteractionMatrix:
                 self.atmat.loc[m, "energy"] = 0.07 + (self.atmat.loc[m, "energy"] - 0.07) * (self.emax_hb - 0.07) / (emax - 0.07)
 
         # per-atomtype scale of attractive sc-sc pairs (before the explicit pair energies, which it does not touch)
-        for t, f in self.scsc_eps_scale.items():
-            e = self.atmat["energy"]
-            m = condition_sc_sc & ((self.atmat["attype1"] == t) | (self.atmat["attype2"] == t)) & (e > 0.07)
-            m &= ~self.atmat.apply(lambda r: frozenset((r["attype1"], r["attype2"])) in self.pair_eps, axis=1)
-            self.atmat.loc[m, "energy"] = np.maximum(0.07, f * e[m])
+        # one factor per pair: a pair with both atom types listed is scaled once, by the smaller factor
+        if self.scsc_eps_scale:
+            s = self.scsc_eps_scale
+            f = np.fmin(self.atmat["attype1"].map(s), self.atmat["attype2"].map(s)).fillna(1.0).to_numpy()
+            e = self.atmat["energy"].to_numpy()
+            m = condition_sc_sc.to_numpy() & (f != 1.0) & (e > 0.07)
+            m &= ~self.atmat.apply(lambda r: frozenset((r["attype1"], r["attype2"])) in self.pair_eps, axis=1).to_numpy()
+            self.atmat.loc[m, "energy"] = np.maximum(0.07, f[m] * e[m])
 
         # explicit pair energies
         for pair, eps in self.pair_eps.items():
