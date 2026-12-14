@@ -208,6 +208,17 @@ gromos_atp = pd.DataFrame(
     }
 )
 
+# Atom types that clone another type: same c6/c12, contact statistics, nth-bond c12 and matrix class as the parent; pair
+# energies of their own only through PAIR_EPS (the parent's PAIR_EPS / PAIR_RMIN entries are not inherited).
+# - 14 Dec 2026 (user): Pro backbone N is NP (no H: it cannot donate, so no backbone / side-chain H-bond N-O terms).
+TYPE_CLONES = {"NP": "N"}
+
+from .interaction_matrix import clone_pair_rows
+
+
+gromos_atp = pd.concat([gromos_atp] + [gromos_atp[gromos_atp["name"] == old].assign(name=new) for new, old in TYPE_CLONES.items()],
+                       ignore_index=True)
+
 # Dictionary mapping atom types from a force field to multiego representation
 from_ff_to_multiego = {
     "HN": "H",
@@ -390,6 +401,7 @@ if not os.path.exists(_csv_path):
     _csv_path = os.path.join(_this_dir, "..", "src", "multiego", "Minimum_CUTOFF_Manual_modif.csv")
 try:
     _c12_df = pd.read_csv(_csv_path, sep=r'\s+')
+    _c12_df = clone_pair_rows(_c12_df, "atp1", "atp2", TYPE_CLONES)
 
 except Exception:
     # If file not found or parsing fails, expose an empty list so other code
@@ -501,6 +513,10 @@ PAIR_RMIN.update(SC_HB_SCSC)
 #   helix unchanged, beta +0.06 kJ/mol. (CH x0.865 alone was the M0 value.)
 SCSC_EPS_SCALE = {"CH": 0.85, "CR": 0.85}
 REP_C12_SCALE = {"CAH2": 1.365}
+# - 14 Dec 2026 (user, matrix_rules step 6 pro_n.py): Pro N (NP) with the H-bond acceptors is repulsive (wall of the N pair):
+#   as type N it carried the N-O (1.725) and N-OA/OS/OM (0.25) H-bond terms without an H. mr_s5 frames: Pro N had an O within
+#   0.32 nm in 2 % of frames (other N 10 %), <E> -0.55 kJ/mol per Pro N; removing it: Rg GHRICD +1.2 %, ANAC046 +1.4 % (RW).
+PAIR_EPS.update({("NP", t): -1.0 for t in ("O", "OA", "OAr", "OS", "OM")})
 
 SHOW = False
 
@@ -511,7 +527,7 @@ PKL = "atdhisto.pkl"
 PKL_SB = "atdhisto.pkl"
 # R2_CORR_SB_= "scbk_correction_3res.csv" # Correction for sc-bkbn interactions # TODO merge the r2 in pkl file or viceversa
 # PKL_SB = None#"atdhisto_sb.pkl" 
-matrix = InteractionMatrix(pkl_file=PKL, emax = EMAX, c12_rep_df = _c12_df, pth=P_TH, pth_bkbn=P_TH_BKBN, show=SHOW, emax_bkbn=EMAX_BKBN, pth_sc_bkbn=P_TH_SC_BKBN, emax_sc_bkbn=EMAX_SC_BKBN, om_scaledown=OM_SCALEDOWN, pkl_file2=PKL_SB, att_sigma=ATT_SIGMA, emax_hb=EMAX_HB, pair_rmin=PAIR_RMIN, pair_eps=PAIR_EPS, q_norm=Q_NORM, scsc_eps_scale=SCSC_EPS_SCALE, rep_c12_scale=REP_C12_SCALE)#, r2_corr_sb=R2_CORR_SB_)
+matrix = InteractionMatrix(pkl_file=PKL, type_clones=TYPE_CLONES, emax = EMAX, c12_rep_df = _c12_df, pth=P_TH, pth_bkbn=P_TH_BKBN, show=SHOW, emax_bkbn=EMAX_BKBN, pth_sc_bkbn=P_TH_SC_BKBN, emax_sc_bkbn=EMAX_SC_BKBN, om_scaledown=OM_SCALEDOWN, pkl_file2=PKL_SB, att_sigma=ATT_SIGMA, emax_hb=EMAX_HB, pair_rmin=PAIR_RMIN, pair_eps=PAIR_EPS, q_norm=Q_NORM, scsc_eps_scale=SCSC_EPS_SCALE, rep_c12_scale=REP_C12_SCALE)#, r2_corr_sb=R2_CORR_SB_)
 special_non_local = matrix.special_nonlocal_dict
 
 # Verify that every attractive special interaction carries an epsilon at least

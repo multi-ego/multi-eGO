@@ -5,6 +5,7 @@
    OAr 16.99940 ;     hydroxyl, sugar or ester oxygen
 ;    N  15.00670 ;     peptide nitrogen (N or NH)
     N  13.00670 ;     peptide nitrogen (N or NH)
+   NP  16.01470 ;     Pro backbone N: 14.0067 + the 1.008 of CA and the 1.0 of C(i-1) that feed the absent HN
    NT  16.00670 ;     terminal nitrogen (NH2)
    NL  17.00670 ;     terminal nitrogen (NH3)
    NR  14.51070 ;     aromatic nitrogen (His ND1/NE2: one H shared, (2 N + H)/2)
