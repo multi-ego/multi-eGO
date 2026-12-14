@@ -61,11 +61,21 @@ def create_linearized_mask(
     return mask
 
 
+LJ_RULES = ("anchored_cap", "anchored", "rc_threshold", "learning_r")
+
+
 def set_sig_epsilon(meGO_LJ, parameters):
     """
     Set sigma and epsilon for all LJ interactions from the training and reference probabilities.
 
-    Prior-anchored, single-scale rule. With eps_p = max(0, epsilon_prior),
+    The rule is chosen with ``parameters.lj_rule`` (``--lj_rule``, default ``anchored_cap``):
+
+    - ``anchored_cap``: the rule described below (prior-anchored, single scale, training cap).
+    - ``anchored``: the same without the training cap, epsilon = min(eps_lin, max(epsilon_0, eps_p)) (40c30def).
+    - ``rc_threshold``: the rc_threshold / limit_rc_att mapping used before 40c30def, see ``_rule_rc_threshold``.
+    - ``learning_r``: the April 2026 ``learning_r`` rule (a3537039), see ``_rule_learning_r``.
+
+    Prior-anchored, single-scale rule (``anchored_cap``). With eps_p = max(0, epsilon_prior),
 
         s       = (epsilon_0 - epsilon_min) / |ln p_floor|      (energy per e-fold, same for all pairs)
         P       = max(rc_probability, p_floor)                  (reference probability, floored)
@@ -104,19 +114,42 @@ def set_sig_epsilon(meGO_LJ, parameters):
         DataFrame with probability, rc_probability, md_threshold, p_floor, epsilon_0,
         epsilon_prior, sigma_prior, distance, rc_distance and rep.
     parameters : argparse.Namespace
-        Parsed arguments (not used by the rule; ``epsilon_min`` is read from ``config``).
+        Parsed arguments; only ``lj_rule`` is read (missing means ``anchored_cap``). ``epsilon_min`` is read
+        from ``config``.
 
     Returns
     -------
     pd.DataFrame
         Updated DataFrame with epsilon, sigma and learned set; rows with epsilon == 0 are dropped.
     """
+    rule = getattr(parameters, "lj_rule", None) or "anchored_cap"
+    if rule not in LJ_RULES:
+        raise ValueError(f"unknown lj_rule {rule!r}, expected one of {LJ_RULES}")
+
     # first: all contacts are set as for the prior model
     # these contacts are not considered as learned so can be overriden
     meGO_LJ["learned"] = 0
     meGO_LJ["epsilon"] = meGO_LJ["epsilon_prior"]
     meGO_LJ["sigma"] = meGO_LJ["sigma_prior"]
 
+    if rule in ("anchored_cap", "anchored"):
+        _rule_anchored(meGO_LJ, cap=(rule == "anchored_cap"))
+    elif rule == "rc_threshold":
+        _rule_rc_threshold(meGO_LJ)
+    else:
+        _rule_learning_r(meGO_LJ)
+
+    # for repulsive interactions reset sigma to its effective value for consistent merging
+    meGO_LJ.loc[(meGO_LJ["epsilon"] < 0.0), "sigma"] = (-meGO_LJ["epsilon"]) ** (1.0 / 12.0) / (2.0 ** (1.0 / 6.0))
+
+    meGO_LJ.dropna(subset=["epsilon"], inplace=True)
+    meGO_LJ = meGO_LJ[meGO_LJ.epsilon != 0]
+
+    return meGO_LJ
+
+
+def _rule_anchored(meGO_LJ, cap=True):
+    """Prior-anchored single-scale rule, in place (see ``set_sig_epsilon``). ``cap=False`` is the 40c30def rule."""
     eps_min = config.epsilon_min
     eps_p = np.maximum(0.0, meGO_LJ["epsilon_prior"])
     eps_0 = meGO_LJ["epsilon_0"]
@@ -126,14 +159,18 @@ def set_sig_epsilon(meGO_LJ, parameters):
     with np.errstate(divide="ignore", invalid="ignore"):
         log_ratio = np.log(meGO_LJ["probability"] / P)
     eps_lin = eps_p + s * log_ratio
-    # absolute (training-only) energy on the same scale: epsilon_min at p_floor, epsilon_0 at probability 1
-    with np.errstate(divide="ignore"):
-        eps_train = eps_0 + s * np.log(meGO_LJ["probability"])
+    if cap:
+        # absolute (training-only) energy on the same scale: epsilon_min at p_floor, epsilon_0 at probability 1
+        with np.errstate(divide="ignore"):
+            eps_train = eps_0 + s * np.log(meGO_LJ["probability"])
+        upper = np.maximum(eps_p, eps_train)
+    else:
+        upper = np.maximum(eps_0, eps_p)
     prior_att = meGO_LJ["epsilon_prior"] > 0
 
-    # 1. attractive: an enrichment never lowers the prior and never gives more than eps_train
+    # 1. attractive: an enrichment never lowers the prior (and, with the cap, never gives more than eps_train)
     att = above_md & (eps_lin > eps_min)
-    meGO_LJ.loc[att, "epsilon"] = np.minimum(eps_lin, np.maximum(eps_p, eps_train))[att]
+    meGO_LJ.loc[att, "epsilon"] = np.minimum(eps_lin, upper)[att]
     meGO_LJ.loc[att, "sigma"] = (meGO_LJ["distance"] / 2.0 ** (1.0 / 6.0))[att]
     meGO_LJ.loc[att, "learned"] = 1
 
@@ -148,13 +185,119 @@ def set_sig_epsilon(meGO_LJ, parameters):
     meGO_LJ.loc[dep, "epsilon"] = -(meGO_LJ["rep"] + dE * meGO_LJ["rc_distance"] ** 12)[dep]
     meGO_LJ.loc[dep, "learned"] = 1
 
-    # for repulsive interactions reset sigma to its effective value for consistent merging
-    meGO_LJ.loc[(meGO_LJ["epsilon"] < 0.0), "sigma"] = (-meGO_LJ["epsilon"]) ** (1.0 / 12.0) / (2.0 ** (1.0 / 6.0))
 
-    meGO_LJ.dropna(subset=["epsilon"], inplace=True)
-    meGO_LJ = meGO_LJ[meGO_LJ.epsilon != 0]
+def _rc_thresholds(meGO_LJ):
+    """
+    Per-contact ``rc_threshold`` and ``limit_rc_att`` as computed by contacts.py before 40c30def:
 
-    return meGO_LJ
+        rc_threshold = md_threshold ** ((epsilon_0 - eps_p) / (epsilon_0 - epsilon_min))
+        limit_rc_att = rc_threshold ** ((eps_p - epsilon_min) / (epsilon_0 - eps_p)),  clamped to >= 1 when epsilon_prior < 0
+
+    with eps_p = max(0, epsilon_prior). Returns the threshold P_att = limit_rc_att * max(rc_probability, rc_threshold)
+    together with rc_threshold.
+    """
+    eps_min = config.epsilon_min
+    eps_p = np.maximum(0.0, meGO_LJ["epsilon_prior"])
+    eps_0 = meGO_LJ["epsilon_0"]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        rc_threshold = meGO_LJ["md_threshold"] ** ((eps_0 - eps_p) / (eps_0 - eps_min))
+        limit_rc_att = rc_threshold ** ((eps_p - eps_min) / (eps_0 - eps_p))
+    limit_rc_att = limit_rc_att.where(~((limit_rc_att < 1) & (meGO_LJ["epsilon_prior"] < 0)), 1.0)
+    P = np.maximum(meGO_LJ["rc_probability"], rc_threshold)
+    return limit_rc_att * P, P, rc_threshold
+
+
+def _rule_rc_threshold(meGO_LJ):
+    """
+    The rule used before 40c30def, in place. Learned only for probability > md_threshold (strict).
+
+    1. probability > P_att: attractive, epsilon = eps_p - (epsilon_0 - eps_p) / ln(rc_threshold) * ln(probability / P),
+       with P = max(rc_probability, rc_threshold); sigma from the training distance.
+    2. probability <= P_att and rc_probability > md_threshold: repulsive,
+       c12 = rep * (distance / rc_distance)^12 clipped to [0.05, 2] * rep.
+
+    Known issue (the reason for 40c30def): a contact with rc_probability < probability < rc_threshold is read as
+    depleted and can get epsilon < epsilon_prior.
+    """
+    eps_p = np.maximum(0.0, meGO_LJ["epsilon_prior"])
+    p_att, P, rc_threshold = _rc_thresholds(meGO_LJ)
+    above_md = meGO_LJ["probability"] > meGO_LJ["md_threshold"]
+
+    att = (meGO_LJ["probability"] > p_att) & above_md
+    with np.errstate(divide="ignore", invalid="ignore"):
+        eps = eps_p - ((meGO_LJ["epsilon_0"] - eps_p) / np.log(rc_threshold)) * np.log(meGO_LJ["probability"] / P)
+    meGO_LJ.loc[att, "epsilon"] = eps[att]
+    meGO_LJ.loc[att, "learned"] = 1
+    meGO_LJ.loc[att, "sigma"] = (meGO_LJ["distance"] / 2.0 ** (1.0 / 6.0))[att]
+
+    rep = (meGO_LJ["probability"] <= p_att) & above_md & (meGO_LJ["rc_probability"] > meGO_LJ["md_threshold"])
+    wall = (-meGO_LJ["rep"] * (meGO_LJ["distance"] / meGO_LJ["rc_distance"]) ** 12).clip(
+        lower=-2 * meGO_LJ["rep"], upper=-0.05 * meGO_LJ["rep"]
+    )
+    meGO_LJ.loc[rep, "epsilon"] = wall[rep]
+    meGO_LJ.loc[rep, "learned"] = 1
+
+
+def _rule_learning_r(meGO_LJ):
+    """
+    The April 2026 ``learning_r`` rule (a3537039), in place. Same thresholds as ``rc_threshold``
+    (P_att, P, md_threshold, strict), but split by the sign of the bare MG prior (``mg_epsilon``):
+
+    1. mg attractive, probability > P_att: attractive as in ``rc_threshold``.
+    2. mg attractive, probability <= P_att, outside the same-chain 5-bond region: kept attractive at
+       epsilon_min (a3537039 hard-coded 0.07 = epsilon_min), sigma from the training distance.
+    3. mg repulsive, probability > P_att: repulsive wall from the distance ratio,
+       c12 = rep * (distance / rc_distance)^12 clipped to [0.05, 2] * rep when rc_probability > md_threshold,
+       else -epsilon * distance^12 clipped the same way.
+    4. mg repulsive, or inside the same-chain 5-bond region, probability <= P_att: as in 3.
+
+    The ``rc_probability <= md_threshold`` branches of 3 and 4 are kept as in a3537039: for a repulsive
+    prior, -epsilon_prior is the (positive) prior c12, so the product is positive and the clip returns
+    -0.05 * rep, i.e. a soft wall.
+    """
+    eps_p = np.maximum(0.0, meGO_LJ["epsilon_prior"])
+    p_att, P, rc_threshold = _rc_thresholds(meGO_LJ)
+    above_md = meGO_LJ["probability"] > meGO_LJ["md_threshold"]
+    enriched = meGO_LJ["probability"] > p_att
+    mg_att = meGO_LJ["mg_epsilon"] > 0.0
+    mg_rep = meGO_LJ["mg_epsilon"] < 0.0
+    rc_above = meGO_LJ["rc_probability"] > meGO_LJ["md_threshold"]
+    near = (meGO_LJ["bond_distance"] <= 5) & meGO_LJ["same_chain"].astype(bool)
+    sig_md = meGO_LJ["distance"] / 2.0 ** (1.0 / 6.0)
+
+    # wall shapes are evaluated before any assignment, as in a3537039 (epsilon == epsilon_prior here)
+    wall_ratio = (-meGO_LJ["rep"] * (meGO_LJ["distance"] / meGO_LJ["rc_distance"]) ** 12).clip(
+        lower=-2 * meGO_LJ["rep"], upper=-0.05 * meGO_LJ["rep"]
+    )
+    wall_prior = (-meGO_LJ["epsilon_prior"] * meGO_LJ["distance"] ** 12).clip(
+        lower=-2 * meGO_LJ["rep"], upper=-0.05 * meGO_LJ["rep"]
+    )
+
+    # 1. mg attractive, enriched
+    c = enriched & above_md & mg_att
+    with np.errstate(divide="ignore", invalid="ignore"):
+        eps = eps_p - ((meGO_LJ["epsilon_0"] - eps_p) / np.log(rc_threshold)) * np.log(meGO_LJ["probability"] / P)
+    meGO_LJ.loc[c, "epsilon"] = eps[c]
+    meGO_LJ.loc[c, "sigma"] = sig_md[c]
+    meGO_LJ.loc[c, "learned"] = 1
+
+    # 2. mg attractive, not enriched, nonlocal: weakest attraction
+    c = ~enriched & above_md & mg_att & ~near
+    meGO_LJ.loc[c, "epsilon"] = config.epsilon_min
+    meGO_LJ.loc[c, "sigma"] = sig_md[c]
+    meGO_LJ.loc[c, "learned"] = 1
+
+    # 3. mg repulsive, enriched
+    c = enriched & above_md & mg_rep
+    meGO_LJ.loc[c & rc_above, "epsilon"] = wall_ratio[c & rc_above]
+    meGO_LJ.loc[c & ~rc_above, "epsilon"] = wall_prior[c & ~rc_above]
+    meGO_LJ.loc[c, "learned"] = 1
+
+    # 4. mg repulsive or local, not enriched
+    c = ~enriched & above_md & (mg_rep | near)
+    meGO_LJ.loc[c & rc_above, "epsilon"] = wall_ratio[c & rc_above]
+    meGO_LJ.loc[c & ~rc_above, "epsilon"] = wall_prior[c & ~rc_above]
+    meGO_LJ.loc[c, "learned"] = 1
 
 
 def apply_symmetries(meGO_ensemble, meGO_input, symmetry):
