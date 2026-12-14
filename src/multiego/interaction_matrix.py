@@ -38,7 +38,7 @@ class RemapUnpickler(pickle.Unpickler):
 
 class InteractionMatrix:
 
-    def __init__(self, pkl_file, type_clones=None, emax=0.16, c12_rep_df=None, pth=None, show=False, pth_bkbn=None, emax_bkbn=None, pth_sc_bkbn=None, emax_sc_bkbn=None, om_scaledown=None, pkl_file2=None, r2_corr_sb=None, att_sigma="exp_aver", emax_hb=None, pair_rmin=None, pair_eps=None, q_norm=None, scsc_eps_scale=None, rep_c12_scale=None):
+    def __init__(self, pkl_file, type_clones=None, emax=0.16, c12_rep_df=None, pth=None, show=False, pth_bkbn=None, emax_bkbn=None, pth_sc_bkbn=None, emax_sc_bkbn=None, om_scaledown=None, pkl_file2=None, r2_corr_sb=None, att_sigma="exp_aver", emax_hb=None, pair_rmin=None, pair_eps=None, q_norm=None, scsc_eps_scale=None, eps_scale=None, eps_scale_cap=0.25, rep_c12_scale=None):
         # q_norm: normalisation of the probability -> epsilon map within each class (sc-sc, sc-bkbn, bkbn-bkbn).
         #   None: x = log(p/pth) / max over all pairs of the class (original rule; the maximum may be a pair that pair_eps
         #         later overrides, so the pairs actually written may never reach emax).
@@ -70,6 +70,11 @@ class InteractionMatrix:
         #              the scales, before pair_eps, so it inherits no pair_eps of the parent)
         self.type_clones = dict(type_clones or {})
         self.scsc_eps_scale = dict(scsc_eps_scale or {})
+        # eps_scale: [(types, f, classes)] applied in order after scsc_eps_scale (classes "scsc", "scbb", "bbbb" or "all"), PAIR_EPS
+        #            pairs untouched, one factor per pair per group. f > 1: attractive pairs (incl. 0.07) eps -> min(f eps, max(cap, eps))
+        #            (cap = eps_scale_cap; pairs already above it stay); f < 1: pairs above 0.07, eps -> max(0.07, f eps). Sigma fixed.
+        self.eps_scale = [(tuple(t), float(f), c) for t, f, c in (eps_scale or [])]
+        self.eps_scale_cap = eps_scale_cap
         self.rep_c12_scale = dict(rep_c12_scale or {})
         self.atmat = self.build_matrix_dataframe(pkl_file, filename2=pkl_file2, r2_corr_sb=r2_corr_sb)
         self.emax = emax
@@ -370,6 +375,23 @@ class InteractionMatrix:
             m = condition_sc_sc.to_numpy() & (f != 1.0) & (e > 0.07)
             m &= ~self.atmat.apply(lambda r: frozenset((r["attype1"], r["attype2"])) in self.pair_eps, axis=1).to_numpy()
             self.atmat.loc[m, "energy"] = np.maximum(0.07, f[m] * e[m])
+
+        # per-atomtype eps scale groups
+        if self.eps_scale:
+            fixed = self.atmat.apply(lambda r: frozenset((r["attype1"], r["attype2"])) in self.pair_eps, axis=1).to_numpy()
+            CL = {"scsc": condition_sc_sc, "scbb": condition_sc_bkbn, "bbbb": condition_bkbn_bkbn}
+            for types, f, classes in self.eps_scale:
+                e = self.atmat["energy"].to_numpy()
+                m = (self.atmat["attype1"].isin(types) | self.atmat["attype2"].isin(types)).to_numpy() & ~fixed
+                if classes != "all":
+                    m &= CL[classes].to_numpy()
+                if f > 1:
+                    m &= e > 0
+                    new = np.minimum(f * e, np.maximum(self.eps_scale_cap, e))
+                else:
+                    m &= e > 0.07
+                    new = np.maximum(0.07, f * e)
+                self.atmat.loc[m, "energy"] = new[m]
 
         # cloned atom types
         if self.type_clones:
