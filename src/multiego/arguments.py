@@ -61,6 +61,16 @@ _args_dict_shared = {
         "help": "Do not assign the coil CMAP backbone term: keep the backbone dihedrals of the input topology as they "
         "are (for topologies made with a force field that still defines backbone phi/psi dihedrals).",
     },
+    "--lj_rule": {
+        "default": "anchored_cap",
+        "type": str,
+        "choices": ["anchored_cap", "anchored", "rc_threshold", "learning_r"],
+        "help": "Learning rule used by lj.set_sig_epsilon (production only). "
+        "anchored_cap: prior-anchored single-scale rule with the training-energy cap (a88266cc, default); "
+        "anchored: the same rule without the cap (40c30def); "
+        "rc_threshold: the rc_threshold/limit_rc_att mapping used before 40c30def; "
+        "learning_r: the April 2026 learning_r branch rule (a3537039), with prior-sign-specific branches.",
+    },
     "--outputs_dir": {
         "default": None,
         "type": str,

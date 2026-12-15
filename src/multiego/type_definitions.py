@@ -208,6 +208,19 @@ gromos_atp = pd.DataFrame(
     }
 )
 
+# Atom types that clone another type: same c6/c12, contact statistics, nth-bond c12 and matrix class as the parent; pair
+# energies of their own only through PAIR_EPS (the parent's PAIR_EPS / PAIR_RMIN entries are not inherited).
+# - 14 Dec 2026 (user): Pro backbone N is NP (no H: it cannot donate, so no backbone / side-chain H-bond N-O terms).
+# - 14 Dec 2026 (user, model M2): Tyr CZ is CHz, a clone of the aromatic CH (was CR since the 3 Dec retype: CR carries the
+#   ring-junction statistics, weak and repulsive with the backbone, so all-Tyr A1 variants were too expanded). Mass 12.011 (no H).
+TYPE_CLONES = {"NP": "N", "CHz": "CH"}
+
+from .interaction_matrix import clone_pair_rows
+
+
+gromos_atp = pd.concat([gromos_atp] + [gromos_atp[gromos_atp["name"] == old].assign(name=new) for new, old in TYPE_CLONES.items()],
+                       ignore_index=True)
+
 # Dictionary mapping atom types from a force field to multiego representation
 from_ff_to_multiego = {
     "HN": "H",
@@ -390,6 +403,7 @@ if not os.path.exists(_csv_path):
     _csv_path = os.path.join(_this_dir, "..", "src", "multiego", "Minimum_CUTOFF_Manual_modif.csv")
 try:
     _c12_df = pd.read_csv(_csv_path, sep=r'\s+')
+    _c12_df = clone_pair_rows(_c12_df, "atp1", "atp2", TYPE_CLONES)
 
 except Exception:
     # If file not found or parsing fails, expose an empty list so other code
@@ -455,7 +469,7 @@ PAIR_RMIN = {("H", "O"): 0.190, ("N", "O"): 0.285, ("C", "H"): 0.30, ("CAH", "CA
 PAIR_EPS = {("H", "O"): 3.45, ("N", "O"): 1.725, ("C", "H"): 1.725, ("CAH", "CH1b"): 0.095}
 # - 4 Dec 2026 ("gg06"): Gly CA (CAH2) repulsive to every side-chain type and to itself (Gly-rich IDPs over-collapsed)
 GLY_CA_REPULSIVE = ("CH", "CH1", "CH1b", "CH1t", "CH2", "CH2b", "CH2r", "CH2t", "CH3", "CH3b", "CH3t", "CR", "CS", "CZ",
-                    "NE", "NL", "NR", "NRd", "NT", "NZ", "OA", "OAr", "OM", "OS", "SH", "SM", "CAH2")
+                    "NE", "NL", "NR", "NRd", "NT", "NZ", "OA", "OAr", "OM", "OS", "SH", "SM", "CAH2", "CHz")
 PAIR_EPS.update({("CAH2", t): -1.0 for t in GLY_CA_REPULSIVE})
 # - 11 Dec 2026: side chain-backbone H-bond. Backbone H and N with the side-chain acceptors get their own term, weaker
 #   than the backbone one and with its own minima (before: ordinary probability-derived sc-bkbn pairs, eps 0.075-0.086).
@@ -492,6 +506,29 @@ PAIR_EPS.update({p: EPS_SC_HB_SCSC for p in SC_HB_SCSC})
 PAIR_RMIN.update(SC_HB_BBO)
 PAIR_RMIN.update(SC_HB_SCSC)
 
+# - 13 Dec 2026 (matrix_rules step 5 C, model M0): exact reweighting of the mr_s3 IDP runs (19 SAXS Rg, CMAP hsmg0.5) +
+#   AAXAA/A15/hairpin runs: the A1-family over-compaction is carried by aromatic ring CH contacts and the Gly backbone.
+#   Aromatic CH (type CH) attractive sc-sc eps x0.865 (floor 0.07), Gly CA (CAH2) repulsive c12 x1.365: IDP Rg RMS 9.6 -> 6.1 %
+#   (LOO 6.3 %), helix unchanged (AAGAA f_h 0.098 -> 0.094), GB1 ~+0.6 kJ/mol. MD round mr_s5 (15/19 IDPs done, 13 Dec): Rg RMS 6.4 %, MSD -0.5 % (mr_s3 same window 9.7 %, -5.7 %).
+# - 14 Dec 2026 (user, matrix_rules step 6 ch_generic.txt): the CH-only scale generalised to all aromatic ring types, CH + CR x0.85
+#   (one factor per pair). Exact RW on the 19 final mr_s5 runs: IDP Rg RMS 6.42 -> 6.42 %, MSD -0.45 -> +0.13 %, A1 family -1.2 -> -0.6 %,
+#   helix unchanged, beta +0.06 kJ/mol. (CH x0.865 alone was the M0 value.)
+# - 14 Dec 2026 (user, model M2): aromatic CH/CR scale removed (Tyr CZ now CHz, the CH clone).
+SCSC_EPS_SCALE = {}  # was {"CH": 0.85, "CR": 0.85}
+# - 14 Dec 2026 (user, model M2): Gly CA repulsion 1.365 -> 1.70, with EMAX_BKBN 0.125 -> 0.1217 (theta) restores the M1c mean IDP Rg
+#   after the aromatic-scale removal + Tyr CZ CHz (RW step7/arg/m2_gca.txt: RMS 6.06 %, A1 +0.3/2.76 r 0.67, beta +0.06).
+REP_C12_SCALE = {"CAH2": 1.70}
+# - 14 Dec 2026 (user, model M1c, matrix_rules step 6 nb_fit_cap.txt, basis = M0 + CH/CR x0.85 + Pro N NP): Pro N (NP) compensation
+#   only: Pro ring CH2r attractive eps x1.30 (sc-sc and sc-bb, eps cap 0.25), solved to restore the pre-NP mean IDP Rg. Exact RW on the
+#   19 final mr_s5 runs: IDP Rg RMS 6.69 -> 6.49 %, MSD +1.15 -> +0.12 %, A1 family -0.6/3.12, r(sim, exp) 0.55; helix 0, beta u +0.06.
+# - 14 Dec 2026 (user, model M2b): Pro ring CH2r x1.30 removed (with EMAX_BKBN back to 0.125 it cancels: RW step7/arg/m2_noch2r.txt).
+EPS_SCALE = []  # M1c/M2: [(("CH2r",), 1.30, "all")]
+EPS_SCALE_CAP = 0.25
+# - 14 Dec 2026 (user, matrix_rules step 6 pro_n.py): Pro N (NP) with the H-bond acceptors is repulsive (wall of the N pair):
+#   as type N it carried the N-O (1.725) and N-OA/OS/OM (0.25) H-bond terms without an H. mr_s5 frames: Pro N had an O within
+#   0.32 nm in 2 % of frames (other N 10 %), <E> -0.55 kJ/mol per Pro N; removing it: Rg GHRICD +1.2 %, ANAC046 +1.4 % (RW).
+PAIR_EPS.update({("NP", t): -1.0 for t in ("O", "OA", "OAr", "OS", "OM")})
+
 SHOW = False
 
 PKL = "atdhisto.pkl"
@@ -501,7 +538,7 @@ PKL = "atdhisto.pkl"
 PKL_SB = "atdhisto.pkl"
 # R2_CORR_SB_= "scbk_correction_3res.csv" # Correction for sc-bkbn interactions # TODO merge the r2 in pkl file or viceversa
 # PKL_SB = None#"atdhisto_sb.pkl" 
-matrix = InteractionMatrix(pkl_file=PKL, emax = EMAX, c12_rep_df = _c12_df, pth=P_TH, pth_bkbn=P_TH_BKBN, show=SHOW, emax_bkbn=EMAX_BKBN, pth_sc_bkbn=P_TH_SC_BKBN, emax_sc_bkbn=EMAX_SC_BKBN, om_scaledown=OM_SCALEDOWN, pkl_file2=PKL_SB, att_sigma=ATT_SIGMA, emax_hb=EMAX_HB, pair_rmin=PAIR_RMIN, pair_eps=PAIR_EPS, q_norm=Q_NORM)#, r2_corr_sb=R2_CORR_SB_)
+matrix = InteractionMatrix(pkl_file=PKL, type_clones=TYPE_CLONES, emax = EMAX, c12_rep_df = _c12_df, pth=P_TH, pth_bkbn=P_TH_BKBN, show=SHOW, emax_bkbn=EMAX_BKBN, pth_sc_bkbn=P_TH_SC_BKBN, emax_sc_bkbn=EMAX_SC_BKBN, om_scaledown=OM_SCALEDOWN, pkl_file2=PKL_SB, att_sigma=ATT_SIGMA, emax_hb=EMAX_HB, pair_rmin=PAIR_RMIN, pair_eps=PAIR_EPS, q_norm=Q_NORM, scsc_eps_scale=SCSC_EPS_SCALE, eps_scale=EPS_SCALE, eps_scale_cap=EPS_SCALE_CAP, rep_c12_scale=REP_C12_SCALE)#, r2_corr_sb=R2_CORR_SB_)
 special_non_local = matrix.special_nonlocal_dict
 
 # Verify that every attractive special interaction carries an epsilon at least

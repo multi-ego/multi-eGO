@@ -1,13 +1,13 @@
 [ NH3+ ]
 [ replace ]
-N		NL	17.0067	0.000  ; weight and charge include the 3 hydrogens
+N		NL	18.0387	0.000  ; weight and charge include the 3 hydrogens + the 1.008 CA gave to the deleted HN
 [ delete ]
  H
 
 
 [ PRO-NH2+ ]
 [ replace ]
-N		NT	16.0067	0.000
+N		NT	17.0307	0.000  ; N + 2 H + the 1.008 CA gave to the (absent) HN
 [ dihedrals ]
 CD	N	CA	C	gd_39
 

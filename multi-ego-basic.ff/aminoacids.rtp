@@ -868,7 +868,7 @@
 
 [ PRO ]
  [ atoms ]
-    N     N       0.000     0
+    N    NP       0.000     0
    CA   CAH       0.000     0
    CB  CH2r       0.000     0
    CG  CH2r       0.000     0
@@ -1110,7 +1110,7 @@
   CD2    CH       0.000     0
   CE1    CH       0.000     0
   CE2    CH       0.000     0
-   CZ    CR       0.000     0
+   CZ    CHz      0.000     0
    OH    OAr       0.000     0
     C     C       0.000     0
     O     O       0.000     0

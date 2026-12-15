@@ -9,11 +9,20 @@ from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm, Normalize
 from matplotlib.cm import ScalarMappable
 
 # Gly CA (CAH2) is a backbone atom type for the matrix classes (bb-bb / sc-bb / sc-sc thresholds and scales)
-bkbn_attypes = ["H", "O", "N", "C", "CAH", "CAH2"]
+bkbn_attypes = ["H", "O", "N", "NP", "C", "CAH", "CAH2"]
 H_interactions = ["O", "H", "OA", "OM", "OS", "OAr"]
 HB_acceptors = ["O", "OA", "OM", "OS", "OAr"]
 
 noplot = ["C0", "CH3p", "CR1", "OE", "P"]
+
+def clone_pair_rows(df, col1, col2, clones):
+    """rows of a pair table (columns col1, col2) for every clone {new: parent}: parent in either column -> clone (both, if both)"""
+    out = [df]
+    for new, old in clones.items():
+        out.append(df[df[col1] == old].assign(**{col1: new}))
+        out.append(df[(df[col2] == old) & (df[col1] != old)].assign(**{col2: new}))
+        out.append(df[(df[col1] == old) & (df[col2] == old)].assign(**{col1: new, col2: new}))
+    return pd.concat(out, ignore_index=True)
 
 class AttrDict(dict):
     def __getattr__(self, key):
@@ -29,7 +38,7 @@ class RemapUnpickler(pickle.Unpickler):
 
 class InteractionMatrix:
 
-    def __init__(self, pkl_file, emax=0.16, c12_rep_df=None, pth=None, show=False, pth_bkbn=None, emax_bkbn=None, pth_sc_bkbn=None, emax_sc_bkbn=None, om_scaledown=None, pkl_file2=None, r2_corr_sb=None, att_sigma="exp_aver", emax_hb=None, pair_rmin=None, pair_eps=None, q_norm=None):
+    def __init__(self, pkl_file, type_clones=None, emax=0.16, c12_rep_df=None, pth=None, show=False, pth_bkbn=None, emax_bkbn=None, pth_sc_bkbn=None, emax_sc_bkbn=None, om_scaledown=None, pkl_file2=None, r2_corr_sb=None, att_sigma="exp_aver", emax_hb=None, pair_rmin=None, pair_eps=None, q_norm=None, scsc_eps_scale=None, eps_scale=None, eps_scale_cap=0.25, rep_c12_scale=None):
         # q_norm: normalisation of the probability -> epsilon map within each class (sc-sc, sc-bkbn, bkbn-bkbn).
         #   None: x = log(p/pth) / max over all pairs of the class (original rule; the maximum may be a pair that pair_eps
         #         later overrides, so the pairs actually written may never reach emax).
@@ -54,6 +63,19 @@ class InteractionMatrix:
         #            (positive = attractive); applied after EMAX_HB
         self.pair_rmin = {frozenset(k): v for k, v in (pair_rmin or {}).items()}
         self.pair_eps = {frozenset(k): v for k, v in (pair_eps or {}).items()}
+        # scsc_eps_scale: {atp: f} attractive sc-sc pairs containing atp (no pair_eps) get eps -> max(0.07, f eps) at fixed
+        #                 sigma (pairs at 0.07 stay); a pair with both atoms listed is scaled once (product not applied)
+        # rep_c12_scale:  {atp: g} repulsive pairs containing atp get c12 -> g c12
+        # type_clones: {new: parent} the clone gets the parent's matrix rows and energies (after the probability rules and
+        #              the scales, before pair_eps, so it inherits no pair_eps of the parent)
+        self.type_clones = dict(type_clones or {})
+        self.scsc_eps_scale = dict(scsc_eps_scale or {})
+        # eps_scale: [(types, f, classes)] applied in order after scsc_eps_scale (classes "scsc", "scbb", "bbbb" or "all"), PAIR_EPS
+        #            pairs untouched, one factor per pair per group. f > 1: attractive pairs (incl. 0.07) eps -> min(f eps, max(cap, eps))
+        #            (cap = eps_scale_cap; pairs already above it stay); f < 1: pairs above 0.07, eps -> max(0.07, f eps). Sigma fixed.
+        self.eps_scale = [(tuple(t), float(f), c) for t, f, c in (eps_scale or [])]
+        self.eps_scale_cap = eps_scale_cap
+        self.rep_c12_scale = dict(rep_c12_scale or {})
         self.atmat = self.build_matrix_dataframe(pkl_file, filename2=pkl_file2, r2_corr_sb=r2_corr_sb)
         self.emax = emax
         self.emax_bkbn = emax_bkbn if emax_bkbn is not None else emax
@@ -315,7 +337,8 @@ class InteractionMatrix:
                     "atomtypes": ([atom_pair.split("_")[0]], [atom_pair.split("_")[1]]),
                     "interaction": "rep",
                     "sigma": None,
-                    "epsilon": float(self.c12_rep_df.loc[((self.c12_rep_df["atp1"]==atp1) & (self.c12_rep_df["atp2"]==atp2)) | ((self.c12_rep_df["atp1"]==atp2) & (self.c12_rep_df["atp2"]==atp1)), "c12"].values[0]),
+                    "epsilon": float(self.c12_rep_df.loc[((self.c12_rep_df["atp1"]==atp1) & (self.c12_rep_df["atp2"]==atp2)) | ((self.c12_rep_df["atp1"]==atp2) & (self.c12_rep_df["atp2"]==atp1)), "c12"].values[0])
+                    * next((self.rep_c12_scale[t] for t in (atp1, atp2) if t in self.rep_c12_scale), 1.0),
                 })
         return special_nonlocal_dict
 
@@ -342,6 +365,38 @@ class InteractionMatrix:
             for cond, emax in ((condition_bkbn_bkbn, self.emax_bkbn), (condition_sc_bkbn, self.emax_sc_bkbn)):
                 m = hb & cond & (self.atmat["energy"] > 0)
                 self.atmat.loc[m, "energy"] = 0.07 + (self.atmat.loc[m, "energy"] - 0.07) * (self.emax_hb - 0.07) / (emax - 0.07)
+
+        # per-atomtype scale of attractive sc-sc pairs (before the explicit pair energies, which it does not touch)
+        # one factor per pair: a pair with both atom types listed is scaled once, by the smaller factor
+        if self.scsc_eps_scale:
+            s = self.scsc_eps_scale
+            f = np.fmin(self.atmat["attype1"].map(s), self.atmat["attype2"].map(s)).fillna(1.0).to_numpy()
+            e = self.atmat["energy"].to_numpy()
+            m = condition_sc_sc.to_numpy() & (f != 1.0) & (e > 0.07)
+            m &= ~self.atmat.apply(lambda r: frozenset((r["attype1"], r["attype2"])) in self.pair_eps, axis=1).to_numpy()
+            self.atmat.loc[m, "energy"] = np.maximum(0.07, f[m] * e[m])
+
+        # per-atomtype eps scale groups
+        if self.eps_scale:
+            fixed = self.atmat.apply(lambda r: frozenset((r["attype1"], r["attype2"])) in self.pair_eps, axis=1).to_numpy()
+            CL = {"scsc": condition_sc_sc, "scbb": condition_sc_bkbn, "bbbb": condition_bkbn_bkbn}
+            for types, f, classes in self.eps_scale:
+                e = self.atmat["energy"].to_numpy()
+                m = (self.atmat["attype1"].isin(types) | self.atmat["attype2"].isin(types)).to_numpy() & ~fixed
+                if classes != "all":
+                    m &= CL[classes].to_numpy()
+                if f > 1:
+                    m &= e > 0
+                    new = np.minimum(f * e, np.maximum(self.eps_scale_cap, e))
+                else:
+                    m &= e > 0.07
+                    new = np.maximum(0.07, f * e)
+                self.atmat.loc[m, "energy"] = new[m]
+
+        # cloned atom types
+        if self.type_clones:
+            self.atmat = clone_pair_rows(self.atmat, "attype1", "attype2", self.type_clones)
+            self.atmat["atom_pair"] = self.atmat["attype1"] + "_" + self.atmat["attype2"]
 
         # explicit pair energies
         for pair, eps in self.pair_eps.items():
