@@ -415,7 +415,10 @@ except Exception:
 
 # Energies of atomtype interaction matrix
 SCALE = 1
-EMAX = 0.20 * SCALE
+# EMAX 0.20 -> 0.227 (16 Dec 2026): rebalances the IDP Rg for the symmetric Gly coil CMAP (564a6a10/fa902370), which
+# expands the chains (linear-response estimate +2.9 % mean Rg); reweighting of mr_cal2 gives RMS 7.2 %, MSD +1.4 %
+# (cmap_rebuild/md_cal2/idprw/gsym_bal.txt). IDP round mr_gfix and the AB40/42 priors use it.
+EMAX = 0.227 * SCALE
 # EMAX_SC_BKBN x0.6 (0.16 -> 0.096) with the Gly CA rule below ("gg06", 4 Dec 2026): IDP Rg of CTD2, SH4UD, hNL3cyt,
 # A1, M10R within 10 % of SAXS (RMS 6.7 %; defaults without it: LR estimate RMS 14 %, A1 family -13 to -27 %)
 # 11 Dec 2026 (Q_NORM below): with the old rule the sc-bkbn and bkbn-bkbn classes were normalised by a pair that
