@@ -418,15 +418,21 @@ SCALE = 1
 # EMAX 0.20 -> 0.227 (16 Dec 2026): rebalances the IDP Rg for the symmetric Gly coil CMAP (564a6a10/fa902370), which
 # expands the chains (linear-response estimate +2.9 % mean Rg); reweighting of mr_cal2 gives RMS 7.2 %, MSD +1.4 %
 # (cmap_rebuild/md_cal2/idprw/gsym_bal.txt). IDP round mr_gfix and the AB40/42 priors use it.
-EMAX = 0.227 * SCALE
+# 29 Dec 2026 ("set Q", for LJ / coulomb cut-off 1.5 nm in the mdp; matrix_rules/step16_polar, step17_setQ): EMAX 0.227 -> 0.255,
+# EMAX_SC_BKBN 0.084 -> 0.071, EMAX_BKBN 0.125 -> 0.147, backbone H-bond x0.974 (H-O 3.36), Gly CA repulsion 1.75, Tyr OH (OAr) eps x1.5,
+# 15 like-charge / donor-donor / acceptor-acceptor polar side-chain pairs repulsive. Chosen by reweighting for the IDP Rg and the
+# dilute-phase concentration of A1 slabs. MD: 19 IDPs Rg MSD +3.2 %, RMS 7.4 % (14 short ones +2.8 / 5.8 %), r 0.976; AAXAA vs Moreau RMSD
+# 0.03 kcal/mol; 100-chain slabs c_dil A1 44, A1 -12F+12Y 24, A1 -9F+3Y 153 uM (exp 102, 54, ~1300).
+EMAX = 0.255 * SCALE
 # EMAX_SC_BKBN x0.6 (0.16 -> 0.096) with the Gly CA rule below ("gg06", 4 Dec 2026): IDP Rg of CTD2, SH4UD, hNL3cyt,
 # A1, M10R within 10 % of SAXS (RMS 6.7 %; defaults without it: LR estimate RMS 14 %, A1 family -13 to -27 %)
 # 11 Dec 2026 (Q_NORM below): with the old rule the sc-bkbn and bkbn-bkbn classes were normalised by a pair that
 # PAIR_EPS overrides (CH-CAH2, H-O), so their written pairs peaked at 0.087 and 0.126, never at EMAX. With Q_NORM the
 # scales are set to the values that keep those energies (least squares over the written pairs, max deviation 0.0013
 # sc-bkbn, 0.0007 bkbn-bkbn): EMAX_SC_BKBN 0.096 -> 0.084, EMAX_BKBN 0.17 -> 0.125.
-EMAX_SC_BKBN = 0.084 * SCALE
-EMAX_BKBN = 0.125 * SCALE
+# set Q: 0.084 -> 0.071, 0.125 -> 0.147
+EMAX_SC_BKBN = 0.071 * SCALE
+EMAX_BKBN = 0.147 * SCALE
 # Q_NORM: per-class normalisation of the probability -> epsilon map (InteractionMatrix q_norm). 0.95: the 95 % quantile of
 # log(p/P_TH) over the written attractive pairs of a class (PAIR_EPS pairs and H with non-acceptors excluded) maps to
 # EMAX and the top 5 % saturate there. With the old rule (None) one sc-sc pair, SH-SH (p 3.84; next OM-NZ 2.51), set the
@@ -469,7 +475,8 @@ PAIR_RMIN = {("H", "O"): 0.190, ("N", "O"): 0.285, ("C", "H"): 0.30, ("CAH", "CA
 #   beta hairpins / sheets stable to higher temperature (GB1 native state to ~200 K vs ~150 K)
 # - 9 Dec 2026 (rebuilt coil CMAP h013h, cmap_rebuild): backbone H-bond x1.15 (H-O 3.45, N-O 1.725, C-H 1.725); with h013h
 #   AAXAA vs Moreau RMSD 0.11 kcal/mol (no Pro), A15 f_h 0.25 at 303 K, GB1 hairpin native to ~225 K
-PAIR_EPS = {("H", "O"): 3.45, ("N", "O"): 1.725, ("C", "H"): 1.725, ("CAH", "CH1b"): 0.095}
+# - 29 Dec 2026 (set Q): H-O 3.45 -> 3.36, N-O and C-H 1.725 -> 1.68
+PAIR_EPS = {("H", "O"): 3.36, ("N", "O"): 1.68, ("C", "H"): 1.68, ("CAH", "CH1b"): 0.095}
 # - 4 Dec 2026 ("gg06"): Gly CA (CAH2) repulsive to every side-chain type and to itself (Gly-rich IDPs over-collapsed)
 GLY_CA_REPULSIVE = ("CH", "CH1", "CH1b", "CH1t", "CH2", "CH2b", "CH2r", "CH2t", "CH3", "CH3b", "CH3t", "CR", "CS", "CZ",
                     "NE", "NL", "NR", "NRd", "NT", "NZ", "OA", "OAr", "OM", "OS", "SH", "SM", "CAH2", "CHz")
@@ -520,17 +527,24 @@ PAIR_RMIN.update(SC_HB_SCSC)
 SCSC_EPS_SCALE = {}  # was {"CH": 0.85, "CR": 0.85}
 # - 14 Dec 2026 (user, model M2): Gly CA repulsion 1.365 -> 1.70, with EMAX_BKBN 0.125 -> 0.1217 (theta) restores the M1c mean IDP Rg
 #   after the aromatic-scale removal + Tyr CZ CHz (RW step7/arg/m2_gca.txt: RMS 6.06 %, A1 +0.3/2.76 r 0.67, beta +0.06).
-REP_C12_SCALE = {"CAH2": 1.70}
+# - 29 Dec 2026 (set Q): 1.70 -> 1.75.
+REP_C12_SCALE = {"CAH2": 1.75}
 # - 14 Dec 2026 (user, model M1c, matrix_rules step 6 nb_fit_cap.txt, basis = M0 + CH/CR x0.85 + Pro N NP): Pro N (NP) compensation
 #   only: Pro ring CH2r attractive eps x1.30 (sc-sc and sc-bb, eps cap 0.25), solved to restore the pre-NP mean IDP Rg. Exact RW on the
 #   19 final mr_s5 runs: IDP Rg RMS 6.69 -> 6.49 %, MSD +1.15 -> +0.12 %, A1 family -0.6/3.12, r(sim, exp) 0.55; helix 0, beta u +0.06.
 # - 14 Dec 2026 (user, model M2b): Pro ring CH2r x1.30 removed (with EMAX_BKBN back to 0.125 it cancels: RW step7/arg/m2_noch2r.txt).
-EPS_SCALE = []  # M1c/M2: [(("CH2r",), 1.30, "all")]
+# - 29 Dec 2026 (set Q): Tyr OH (OAr) attractive eps x1.5 (cap below): Tyr was less sticky than Phe, all-Tyr A1 too expanded.
+EPS_SCALE = [(("OAr",), 1.5, "all")]  # M1c/M2: [(("CH2r",), 1.30, "all")]
 EPS_SCALE_CAP = 0.25
 # - 14 Dec 2026 (user, matrix_rules step 6 pro_n.py): Pro N (NP) with the H-bond acceptors is repulsive (wall of the N pair):
 #   as type N it carried the N-O (1.725) and N-OA/OS/OM (0.25) H-bond terms without an H. mr_s5 frames: Pro N had an O within
 #   0.32 nm in 2 % of frames (other N 10 %), <E> -0.55 kJ/mol per Pro N; removing it: Rg GHRICD +1.2 %, ANAC046 +1.4 % (RW).
 PAIR_EPS.update({("NP", t): -1.0 for t in ("O", "OA", "OAr", "OS", "OM")})
+# - 29 Dec 2026 (set Q): donor-donor and acceptor-acceptor polar side-chain pairs repulsive (matrix probability <= 0.62: NZ-NZ 0.618,
+#   OM-OM 0.315). Salt bridges, side-chain H-bonds (SC_HB_SCSC) and the OAr-N pairs are unchanged.
+POLAR_REPULSIVE = (("NZ", "NZ"), ("OM", "OM"), ("OM", "OS"), ("OS", "OS"), ("NT", "NT"), ("NT", "NZ"), ("NE", "NZ"), ("NR", "NZ"),
+                   ("NR", "NR"), ("NE", "NR"), ("NR", "NT"), ("NRd", "NRd"), ("NRd", "NT"), ("NR", "NRd"), ("NE", "NRd"))
+PAIR_EPS.update({p: -1.0 for p in POLAR_REPULSIVE})
 
 SHOW = False
 
