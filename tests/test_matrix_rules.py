@@ -53,10 +53,12 @@ def test_default_matrix_classes_and_sc_hbond():
             assert np.isclose(x["epsilon"], eps)
             assert np.isclose(x["sigma"] * 2 ** (1 / 6), rmin)
     assert len(td.SC_HB_SCSC) == 24 and len(td.SC_HB_BBO) == 6
-    for k in (("NT", "OAr"), ("NE", "OA"), ("NR", "NR"), ("O", "NE")):
+    for k in (("NT", "OAr"), ("NE", "OA"), ("O", "NE")):
         assert frozenset(k) not in m.pair_eps
-    # backbone H-bond untouched
-    assert np.isclose(att[frozenset(("H", "O"))]["epsilon"], 3.45)
+    # set Q: like-charge / donor-donor / acceptor-acceptor polar side-chain pairs repulsive
+    assert len(td.POLAR_REPULSIVE) == 15 and not set(map(frozenset, td.POLAR_REPULSIVE)) & set(att)
+    # backbone H-bond (set Q)
+    assert np.isclose(att[frozenset(("H", "O"))]["epsilon"], 3.36)
     # probability-derived pairs stay within [0.07, EMAX] of their class
     eps = [x["epsilon"] for k, x in att.items() if k not in m.pair_eps]
     assert min(eps) >= 0.07 - 1e-12 and max(eps) <= max(td.EMAX, td.EMAX_BKBN, td.EMAX_SC_BKBN) + 1e-12
